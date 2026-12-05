@@ -1,50 +1,82 @@
+import { useEffect, useRef, useState } from 'react';
 import { REQUEST_STATUSES } from '../lib/constants.js';
+import {
+  buildHighlightedSegments,
+  findQuoteRangeInText,
+} from '../lib/analysisUtils.js';
 
-function renderHighlightedText(text, vagueMatches) {
-  if (!text) {
-    return null;
-  }
+function HighlightedTextBlock({ text, vagueMatches, activeRange, activeRef }) {
+  const segments = buildHighlightedSegments(text, vagueMatches, activeRange);
 
-  if (!Array.isArray(vagueMatches) || vagueMatches.length === 0) {
-    return text;
-  }
+  return segments.map((segment) => {
+    const classNames = [];
+    if (segment.isVague) classNames.push('vague-highlight');
+    if (segment.isSelected) classNames.push('selected-quote-highlight');
 
-  const segments = [];
-  let cursor = 0;
-
-  vagueMatches.forEach((match, index) => {
-    if (match.start > cursor) {
-      segments.push(text.slice(cursor, match.start));
+    if (classNames.length === 0) {
+      return segment.text;
     }
-    segments.push(
+
+    return (
       <mark
-        key={`vague-mark-${match.start}-${index}`}
-        className="vague-highlight"
-        title={`Unclear: ${match.reason}`}
+        key={`${segment.start}-${segment.end}`}
+        ref={segment.isFirstSelected ? activeRef : undefined}
+        className={classNames.join(' ')}
+        title={segment.isVague ? `Unclear: ${segment.vagueReason}` : 'Selected quote'}
       >
-        {text.slice(match.start, match.end)}
+        {segment.text}
       </mark>
     );
-    cursor = match.end;
   });
-
-  if (cursor < text.length) {
-    segments.push(text.slice(cursor));
-  }
-
-  return segments;
 }
 
 export function ReviewSection({
   items,
   originalText,
+  clientReply,
   vagueMatches,
+  replyVagueMatches,
   correctedCount,
   isLoading,
   errorMessage,
 }) {
+  const [selectedKey, setSelectedKey] = useState(null);
+  const selectedHighlightRef = useRef(null);
+
   const hasResults = Array.isArray(items);
   const totalCount = hasResults ? items.length : 0;
+
+  useEffect(() => {
+    setSelectedKey(null);
+  }, [originalText, clientReply, items]);
+
+  const selectedItem = hasResults
+    ? items.find((item) => `${item.category}-${item.id}` === selectedKey) || null
+    : null;
+
+  const originalActiveRange = selectedItem?.quote
+    ? findQuoteRangeInText(originalText, selectedItem.quote)
+    : null;
+
+  const replyActiveRange =
+    selectedItem?.quote && !originalActiveRange && clientReply
+      ? findQuoteRangeInText(clientReply, selectedItem.quote)
+      : null;
+
+  useEffect(() => {
+    if (selectedKey && selectedHighlightRef.current) {
+      selectedHighlightRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }
+  }, [selectedKey, originalActiveRange?.start, replyActiveRange?.start]);
+
+  function handleTogglePoint(item) {
+    if (!item.quote) return;
+    const itemKey = `${item.category}-${item.id}`;
+    setSelectedKey((prev) => (prev === itemKey ? null : itemKey));
+  }
 
   const badgeText = isLoading
     ? 'Analysing…'
@@ -139,14 +171,31 @@ export function ReviewSection({
               </div>
 
               <div className="original-request-body">
-                {renderHighlightedText(originalText, vagueMatches)}
+                <HighlightedTextBlock
+                  text={originalText}
+                  vagueMatches={vagueMatches}
+                  activeRange={originalActiveRange}
+                  activeRef={selectedHighlightRef}
+                />
               </div>
 
-              {Array.isArray(vagueMatches) && vagueMatches.length > 0 && (
-                <p className="original-request-hint">
-                  Dashed yellow highlights mark ambiguous English, Hindi, or Hinglish phrases detected in the request.
-                </p>
+              {clientReply && (
+                <div className="merged-reply-preview">
+                  <h4 className="merged-reply-title">Client&apos;s reply</h4>
+                  <div className="original-request-body">
+                    <HighlightedTextBlock
+                      text={clientReply}
+                      vagueMatches={replyVagueMatches}
+                      activeRange={replyActiveRange}
+                      activeRef={selectedHighlightRef}
+                    />
+                  </div>
+                </div>
               )}
+
+              <p className="original-request-hint">
+                Click any quoted review point to highlight it in the text. Dashed yellow highlights mark vague phrases.
+              </p>
             </aside>
 
             <div className="review-groups">
@@ -179,24 +228,55 @@ export function ReviewSection({
                       </p>
                     ) : (
                       <ul className="review-list" aria-label={`${status.label} review points`}>
-                        {groupItems.map((item) => (
-                          <li key={`${status.key}-${item.id}`} className="review-item">
-                            <div className="review-item-head">
-                              <span className="review-topic">{item.topic}</span>
-                            </div>
-                            <p className="review-summary">{item.summary}</p>
-                            {item.quote && (
-                              <p className="review-quote">
-                                <span className="review-field-label">Quoted: </span>
-                                <q>{item.quote}</q>
+                        {groupItems.map((item) => {
+                          const itemKey = `${status.key}-${item.id}`;
+                          const isSelected = selectedKey === itemKey;
+                          const isClickable = Boolean(item.quote);
+
+                          const content = (
+                            <>
+                              <div className="review-item-head">
+                                <span className="review-topic">{item.topic}</span>
+                                {isClickable && (
+                                  <span className="review-highlight-hint">
+                                    {isSelected ? 'Highlighted (click to clear)' : 'Highlight quote'}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="review-summary">{item.summary}</p>
+                              {item.quote && (
+                                <p className="review-quote">
+                                  <span className="review-field-label">Quoted: </span>
+                                  <q>{item.quote}</q>
+                                </p>
+                              )}
+                              <p className="review-note">
+                                <span className="review-field-label">Note: </span>
+                                {item.note}
                               </p>
-                            )}
-                            <p className="review-note">
-                              <span className="review-field-label">Note: </span>
-                              {item.note}
-                            </p>
-                          </li>
-                        ))}
+                            </>
+                          );
+
+                          return (
+                            <li
+                              key={itemKey}
+                              className={`review-item${isSelected ? ' review-item--selected' : ''}`}
+                            >
+                              {isClickable ? (
+                                <button
+                                  type="button"
+                                  className="review-item-button"
+                                  aria-pressed={isSelected}
+                                  onClick={() => handleTogglePoint(item)}
+                                >
+                                  {content}
+                                </button>
+                              ) : (
+                                <div className="review-item-static">{content}</div>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </section>

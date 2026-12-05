@@ -75,10 +75,10 @@ function buildWordPattern(term, flags = 'iu') {
 }
 
 /**
- * Finds `quote` inside `originalText` ignoring case and extra whitespace,
- * returning the exact matched substring from `originalText` or null.
+ * Finds the start/end index range of `quote` inside `originalText`
+ * (case-insensitive, ignoring extra whitespace), or null if not found.
  */
-function findMatchingQuoteInText(originalText, quote) {
+export function findQuoteRangeInText(originalText, quote) {
   if (typeof originalText !== 'string' || typeof quote !== 'string') {
     return null;
   }
@@ -94,8 +94,122 @@ function findMatchingQuoteInText(originalText, quote) {
   }
 
   const pattern = new RegExp(tokens.map(escapeRegExp).join('\\s+'), 'iu');
-  const match = originalText.match(pattern);
-  return match ? match[0] : null;
+  const match = pattern.exec(originalText);
+  if (!match) {
+    return null;
+  }
+
+  return {
+    start: match.index,
+    end: match.index + match[0].length,
+  };
+}
+
+/**
+ * Splits `text` into non-overlapping segments for safe React rendering
+ * (no dangerouslySetInnerHTML), preserving both vague-word highlights
+ * and the currently clicked review quote highlight.
+ */
+export function buildHighlightedSegments(text, vagueMatches = [], activeRange = null) {
+  if (typeof text !== 'string' || !text) {
+    return [];
+  }
+
+  const boundaries = new Set([0, text.length]);
+  const safeVague = Array.isArray(vagueMatches) ? vagueMatches : [];
+
+  for (const match of safeVague) {
+    if (
+      typeof match?.start === 'number' &&
+      typeof match?.end === 'number' &&
+      match.start >= 0 &&
+      match.end <= text.length &&
+      match.start < match.end
+    ) {
+      boundaries.add(match.start);
+      boundaries.add(match.end);
+    }
+  }
+
+  const hasValidActive =
+    activeRange &&
+    typeof activeRange.start === 'number' &&
+    typeof activeRange.end === 'number' &&
+    activeRange.start >= 0 &&
+    activeRange.end <= text.length &&
+    activeRange.start < activeRange.end;
+
+  if (hasValidActive) {
+    boundaries.add(activeRange.start);
+    boundaries.add(activeRange.end);
+  }
+
+  const sortedPoints = Array.from(boundaries).sort((a, b) => a - b);
+  const segments = [];
+  let sawSelectedStart = false;
+
+  for (let i = 0; i < sortedPoints.length - 1; i += 1) {
+    const start = sortedPoints[i];
+    const end = sortedPoints[i + 1];
+    if (start >= end) continue;
+
+    const vagueMatch = safeVague.find((m) => start >= m.start && end <= m.end) || null;
+    const isSelected = Boolean(
+      hasValidActive && start >= activeRange.start && end <= activeRange.end
+    );
+    const isFirstSelected = isSelected && !sawSelectedStart;
+    if (isFirstSelected) {
+      sawSelectedStart = true;
+    }
+
+    segments.push({
+      start,
+      end,
+      text: text.slice(start, end),
+      isVague: Boolean(vagueMatch),
+      vagueReason: vagueMatch ? vagueMatch.reason : '',
+      isSelected,
+      isFirstSelected,
+    });
+  }
+
+  return segments;
+}
+
+/**
+ * Computes a short change summary after merging a client's reply
+ * (e.g. "3 points confirmed").
+ */
+export function summarizeMergeChanges(previousItems = [], nextItems = []) {
+  const prevConfirmedCount = Array.isArray(previousItems)
+    ? previousItems.filter((item) => item?.category === 'confirmed').length
+    : 0;
+  const nextConfirmedCount = Array.isArray(nextItems)
+    ? nextItems.filter((item) => item?.category === 'confirmed').length
+    : 0;
+
+  const newlyConfirmed = Math.max(0, nextConfirmedCount - prevConfirmedCount);
+
+  if (newlyConfirmed === 0) {
+    return {
+      newlyConfirmedCount: 0,
+      summaryText: 'Brief updated (no new points confirmed).',
+    };
+  }
+
+  return {
+    newlyConfirmedCount: newlyConfirmed,
+    summaryText: `${newlyConfirmed} ${newlyConfirmed === 1 ? 'point' : 'points'} confirmed`,
+  };
+}
+
+/**
+ * Finds `quote` inside `originalText` ignoring case and extra whitespace,
+ * returning the exact matched substring from `originalText` or null.
+ */
+function findMatchingQuoteInText(originalText, quote) {
+  const range = findQuoteRangeInText(originalText, quote);
+  return range ? originalText.slice(range.start, range.end) : null;
 }
 
 /**

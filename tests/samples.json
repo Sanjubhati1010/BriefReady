@@ -1,0 +1,68 @@
+[
+  {
+    "id": "hinglish-coaching-site",
+    "discipline": "Web development",
+    "language": "Hinglish",
+    "text": "Mujhe apne coaching institute ke liye ek modern, fast website chahiye jo achhi dikhe."
+  },
+  {
+    "id": "hinglish-ecommerce",
+    "discipline": "Web development",
+    "language": "Hinglish",
+    "text": "Simple si ecommerce website banani hai bas 4-5 din mein."
+  },
+  {
+    "id": "hinglish-gym-poster",
+    "discipline": "Graphic design",
+    "language": "Hinglish",
+    "text": "Ek mast sa gym ka poster bana do."
+  },
+  {
+    "id": "hinglish-tech-articles",
+    "discipline": "Writing",
+    "language": "Hinglish",
+    "text": "Tech pe 3 articles likh do."
+  },
+  {
+    "id": "hinglish-viral-video",
+    "discipline": "Video editing",
+    "language": "Hinglish",
+    "text": "Jaldi se viral type edit kar de."
+  },
+  {
+    "id": "hinglish-app-design",
+    "discipline": "UI/UX design",
+    "language": "Hinglish",
+    "text": "Ek app ka design chahiye, zyada screens nahi hain."
+  },
+  {
+    "id": "hinglish-instagram-marketing",
+    "discipline": "Marketing",
+    "language": "Hinglish",
+    "text": "Instagram pe hamare followers aur sales badha do."
+  },
+  {
+    "id": "english-modern-website",
+    "discipline": "Web development",
+    "language": "English",
+    "text": "Build a modern website quickly."
+  },
+  {
+    "id": "english-clinic-website",
+    "discipline": "Web development",
+    "language": "English",
+    "text": "Need a 6-page website for our dental clinic with an appointment booking form. Launch target is May 15, budget around $1,200."
+  },
+  {
+    "id": "english-finance-blogs",
+    "discipline": "Writing",
+    "language": "English",
+    "text": "Looking for someone to write 4 blog posts (1,000 words each) on personal finance for young professionals."
+  },
+  {
+    "id": "english-product-video",
+    "discipline": "Video editing",
+    "language": "English",
+    "text": "Please edit a 60-second product launch video from our raw iPhone clips with captions and background music."
+  }
+]

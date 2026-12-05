@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildHighlightedSegments,
   detectVagueTerms,
+  findQuoteRangeInText,
   mergeVagueTerms,
+  summarizeMergeChanges,
   validateItems,
 } from './analysisUtils.js';
 
@@ -339,4 +342,42 @@ test('15. "Tech pe 3 articles likh do." keeps a confirmed Deliverable', () => {
   );
   assert.ok(confirmedDeliverable);
   assert.equal(confirmedDeliverable.quote, 'Tech pe 3 articles likh do.');
+});
+
+test('16. buildHighlightedSegments handles overlapping vague terms and clicked quote safely without HTML', () => {
+  const text = 'Build a modern <script>website</script> quickly.';
+  const vagueMatches = detectVagueTerms(text);
+  const activeRange = findQuoteRangeInText(text, 'Build a modern <script>website</script>');
+
+  const segments = buildHighlightedSegments(text, vagueMatches, activeRange);
+  assert.equal(segments.map((s) => s.text).join(''), text);
+  assert.equal(segments.filter((s) => s.isFirstSelected).length, 1);
+
+  const modernSegment = segments.find((s) => s.text === 'modern');
+  assert.equal(modernSegment.isVague, true);
+  assert.equal(modernSegment.isSelected, true);
+
+  const quicklySegment = segments.find((s) => s.text === 'quickly');
+  assert.equal(quicklySegment.isVague, true);
+  assert.equal(quicklySegment.isSelected, false);
+});
+
+test('17. summarizeMergeChanges counts newly confirmed items after client reply merge', () => {
+  const before = [
+    { id: '1', category: 'confirmed', topic: 'Deliverable' },
+    { id: '2', category: 'unclear', topic: 'Timeline' },
+    { id: '3', category: 'missing', topic: 'Budget' },
+    { id: '4', category: 'missing', topic: 'Pages' },
+  ];
+  const after = [
+    { id: '1', category: 'confirmed', topic: 'Deliverable' },
+    { id: '2', category: 'confirmed', topic: 'Timeline' },
+    { id: '3', category: 'confirmed', topic: 'Budget' },
+    { id: '4', category: 'confirmed', topic: 'Pages' },
+  ];
+
+  assert.deepEqual(summarizeMergeChanges(before, after), {
+    newlyConfirmedCount: 3,
+    summaryText: '3 points confirmed',
+  });
 });

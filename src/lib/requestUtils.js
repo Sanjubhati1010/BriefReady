@@ -19,6 +19,21 @@ export function validateClientRequest(text) {
 }
 
 /**
+ * Validates the client's follow-up reply before merging.
+ * Replies can be short (e.g. "Friday, ₹25k"), so only non-empty and max length apply.
+ */
+export function validateClientReply(text) {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return "Please paste the client's reply before updating the brief.";
+  }
+  if (text.length > MAX_REQUEST_CHARS) {
+    return `Reply exceeds the ${MAX_REQUEST_CHARS} character limit.`;
+  }
+  return null;
+}
+
+/**
  * Computes character usage metadata for the counter display.
  */
 export function getCharacterCountInfo(text) {

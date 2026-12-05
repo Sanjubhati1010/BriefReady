@@ -135,7 +135,7 @@ function buildRetryPrompt(text) {
   return `Your previous output was not valid JSON matching the required schema. Return ONLY raw JSON with an "items" array (no markdown fences, no explanation).\n\nClient request:\n"""\n${text}\n"""`;
 }
 
-async function readRequestBody(req) {
+export async function readRequestBody(req) {
   if (req.body !== undefined) {
     if (typeof req.body === 'string') {
       try {
@@ -213,14 +213,16 @@ export function validateInputBody(body) {
   return null;
 }
 
-export async function analyseClientRequest(
-  text,
+export async function runModelWithJsonRetry(
+  systemPrompt,
+  userPrompt,
+  retryPrompt,
   modelCaller = callModel,
   totalBudgetMs = TOTAL_ANALYSIS_BUDGET_MS
 ) {
   const startedAt = Date.now();
   const initialTimeoutMs = Math.min(DEFAULT_TIMEOUT_MS, totalBudgetMs);
-  const firstRaw = await modelCaller(SYSTEM_PROMPT, buildUserPrompt(text), {
+  const firstRaw = await modelCaller(systemPrompt, userPrompt, {
     timeoutMs: initialTimeoutMs,
   });
 
@@ -241,11 +243,25 @@ export async function analyseClientRequest(
       );
     }
 
-    const retryRaw = await modelCaller(SYSTEM_PROMPT, buildRetryPrompt(text), {
+    const retryRaw = await modelCaller(systemPrompt, retryPrompt, {
       timeoutMs: Math.min(DEFAULT_TIMEOUT_MS, remainingMs),
     });
     return parseAndValidateAnalysis(retryRaw);
   }
+}
+
+export async function analyseClientRequest(
+  text,
+  modelCaller = callModel,
+  totalBudgetMs = TOTAL_ANALYSIS_BUDGET_MS
+) {
+  return runModelWithJsonRetry(
+    SYSTEM_PROMPT,
+    buildUserPrompt(text),
+    buildRetryPrompt(text),
+    modelCaller,
+    totalBudgetMs
+  );
 }
 
 export default async function handler(req, res) {
