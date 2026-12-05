@@ -29,7 +29,7 @@ cp .env.example .env
    npm install
    ```
 
-2. Start the development server:
+2. Start the development server (serves both the React frontend and `/api/*` endpoints at `http://localhost:5173`, with no Vercel CLI or login needed):
 
    ```bash
    npm run dev

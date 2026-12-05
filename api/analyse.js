@@ -1,6 +1,8 @@
-import { callModel, LlmServiceError } from './llm.js';
+import { callModel, DEFAULT_TIMEOUT_MS, LlmServiceError } from './llm.js';
 
 export const MAX_REQUEST_CHARS = 4000;
+export const TOTAL_ANALYSIS_BUDGET_MS = 58_000;
+const MIN_RETRY_TIMEOUT_MS = 1_000;
 const ALLOWED_CATEGORIES = new Set(['confirmed', 'unclear', 'missing']);
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -210,8 +212,16 @@ export function validateInputBody(body) {
   return null;
 }
 
-export async function analyseClientRequest(text, modelCaller = callModel) {
-  const firstRaw = await modelCaller(SYSTEM_PROMPT, buildUserPrompt(text));
+export async function analyseClientRequest(
+  text,
+  modelCaller = callModel,
+  totalBudgetMs = TOTAL_ANALYSIS_BUDGET_MS
+) {
+  const startedAt = Date.now();
+  const initialTimeoutMs = Math.min(DEFAULT_TIMEOUT_MS, totalBudgetMs);
+  const firstRaw = await modelCaller(SYSTEM_PROMPT, buildUserPrompt(text), {
+    timeoutMs: initialTimeoutMs,
+  });
 
   try {
     return parseAndValidateAnalysis(firstRaw);
@@ -220,7 +230,19 @@ export async function analyseClientRequest(text, modelCaller = callModel) {
       throw firstError;
     }
 
-    const retryRaw = await modelCaller(SYSTEM_PROMPT, buildRetryPrompt(text));
+    const elapsedMs = Date.now() - startedAt;
+    const remainingMs = totalBudgetMs - elapsedMs;
+    if (remainingMs <= MIN_RETRY_TIMEOUT_MS) {
+      throw new LlmServiceError(
+        'The AI service returned invalid JSON and no time remained to retry within the 60-second limit. Please try again.',
+        504,
+        'LLM_RETRY_BUDGET_EXHAUSTED'
+      );
+    }
+
+    const retryRaw = await modelCaller(SYSTEM_PROMPT, buildRetryPrompt(text), {
+      timeoutMs: Math.min(DEFAULT_TIMEOUT_MS, remainingMs),
+    });
     return parseAndValidateAnalysis(retryRaw);
   }
 }
