@@ -10,6 +10,11 @@ const VAGUE_TERM_RULES = [
     reason: 'delegates creative or technical decisions without clear criteria',
   },
   {
+    terms: ['followers aur sales badha', 'badha do'],
+    topic: 'Goals',
+    reason: 'vague growth outcome with no measurable target, channel plan, or deliverables',
+  },
+  {
     terms: ['zyada nahi', 'zyada nhi'],
     topic: 'Scope',
     reason: 'no measurable upper limit on work or budget',
@@ -51,9 +56,14 @@ const VAGUE_TERM_RULES = [
     reason: 'no measurable deadline or target delivery date',
   },
   {
-    terms: ['simple', 'thoda'],
+    terms: ['simple', 'thoda', 'zyada'],
     topic: 'Scope',
     reason: 'vague scope qualifier with no defined boundaries',
+  },
+  {
+    terms: ['type', 'sa', 'si'],
+    topic: 'Style',
+    reason: 'vague style softener or qualifier with no concrete reference',
   },
   {
     terms: ['viral'],

@@ -32,7 +32,7 @@ Follow every rule strictly:
 6. If the client's reply introduces new concrete requirements, add them as "confirmed" items with exact quotes from the reply (or "unclear" if vague).
 7. Any "missing" item not answered in the reply stays "missing" with "quote": null.
 8. For "confirmed" and "unclear" items, "quote" MUST appear character-for-character in either the client's reply or the original request.
-9. Number "id" sequentially as strings ("1", "2", "3", ...).`;
+9. Every item in "items" MUST include all 6 fields with the exact types: "id" (non-empty string, e.g. "1"), "category" ("confirmed" | "unclear" | "missing"), "topic" (non-empty string), "summary" (non-empty string), "quote" (string or null — never omit), and "note" (string — never null or omitted).`;
 
 export function validateMergeBody(body) {
   if (body && body.__tooLarge) {

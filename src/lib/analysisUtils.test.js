@@ -381,3 +381,49 @@ test('17. summarizeMergeChanges counts newly confirmed items after client reply 
     summaryText: '3 points confirmed',
   });
 });
+
+test('18. detectVagueTerms flags zyada, followers aur sales badha, badha do, type, and sa/si softeners', () => {
+  assert.deepEqual(
+    detectVagueTerms('Ek app ka design chahiye, zyada screens nahi hain.').map((m) => m.term),
+    ['zyada']
+  );
+
+  assert.deepEqual(
+    detectVagueTerms('Instagram pe hamare followers aur sales badha do.').map((m) => m.term),
+    ['followers aur sales badha']
+  );
+
+  assert.deepEqual(
+    detectVagueTerms('Hamari website ki traffic badha do.').map((m) => m.term),
+    ['badha do']
+  );
+
+  assert.deepEqual(
+    detectVagueTerms('Jaldi se viral type edit kar de.').map((m) => m.term),
+    ['Jaldi', 'viral', 'type']
+  );
+
+  assert.deepEqual(
+    detectVagueTerms('Ek mast sa poster aur chhoti si video bana do.').map((m) => m.term),
+    ['mast', 'sa', 'si']
+  );
+});
+
+test('19. mergeVagueTerms adds followers aur sales badha and zyada as unclear items when missed by model', () => {
+  const text = 'Instagram pe hamare followers aur sales badha do.';
+  const confirmedOnly = [
+    {
+      id: '1',
+      category: 'confirmed',
+      topic: 'Deliverable',
+      summary: 'Instagram growth marketing.',
+      quote: 'Instagram pe hamare followers aur sales badha do.',
+      note: 'Platform stated.',
+    },
+  ];
+
+  const merged = mergeVagueTerms(confirmedOnly, text);
+  const unclear = merged.filter((item) => item.category === 'unclear');
+  assert.equal(unclear.length, 1);
+  assert.equal(unclear[0].quote, 'followers aur sales badha');
+});

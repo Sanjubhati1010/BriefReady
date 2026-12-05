@@ -32,7 +32,7 @@ Follow every rule strictly:
 7. NEVER assume, extrapolate, or invent requirements that are not in the request.
 8. For "confirmed" and "unclear" items, "quote" MUST be copied character-for-character from the client request.
 9. Cover topics relevant to the kind of work requested (for example: pages, features, and content supplier for websites; word count, tone, and target audience for writing; footage, duration, and references for video; deliverables, timeline, budget, and definition of done where applicable).
-10. Number "id" sequentially as strings ("1", "2", "3", ...).`;
+10. Every item in "items" MUST include all 6 fields with the exact types: "id" (non-empty string, e.g. "1"), "category" ("confirmed" | "unclear" | "missing"), "topic" (non-empty string), "summary" (non-empty string), "quote" (string or null — never omit), and "note" (string — never null or omitted).`;
 
 export class InvalidModelResponseError extends Error {
   constructor(message) {
@@ -48,6 +48,62 @@ export function stripMarkdownFences(rawText) {
   const trimmed = rawText.trim();
   const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   return fenced ? fenced[1].trim() : trimmed;
+}
+
+function normalizeModelItem(item, index) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    return null;
+  }
+
+  const category =
+    typeof item.category === 'string' ? item.category.trim().toLowerCase() : '';
+  if (!ALLOWED_CATEGORIES.has(category)) {
+    return null;
+  }
+
+  const id =
+    typeof item.id === 'string' && item.id.trim()
+      ? item.id.trim()
+      : typeof item.id === 'number' && Number.isFinite(item.id)
+        ? String(item.id)
+        : String(index + 1);
+
+  const rawTopic = typeof item.topic === 'string' ? item.topic.trim() : '';
+  const topic = rawTopic || 'General';
+
+  let quote = null;
+  if (category !== 'missing' && typeof item.quote === 'string' && item.quote.trim()) {
+    quote = item.quote;
+  }
+
+  const rawSummary = typeof item.summary === 'string' ? item.summary.trim() : '';
+  let summary = rawSummary;
+  if (!summary && quote) {
+    summary = quote.trim();
+  } else if (!summary && rawTopic) {
+    summary = `Detail about ${rawTopic}`;
+  }
+
+  // Drop items that have neither summary, quote, nor a specific topic.
+  if (!summary) {
+    return null;
+  }
+
+  const note =
+    typeof item.note === 'string'
+      ? item.note.trim()
+      : typeof item.note === 'number' && Number.isFinite(item.note)
+        ? String(item.note)
+        : '';
+
+  return {
+    id,
+    category,
+    topic,
+    summary,
+    quote,
+    note,
+  };
 }
 
 export function parseAndValidateAnalysis(rawText) {
@@ -71,58 +127,15 @@ export function parseAndValidateAnalysis(rawText) {
     throw new InvalidModelResponseError('Model output must include an "items" array.');
   }
 
-  const normalizedItems = parsed.items.map((item, index) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) {
-      throw new InvalidModelResponseError(`Item at index ${index} must be an object.`);
-    }
+  const normalizedItems = parsed.items
+    .map((item, index) => normalizeModelItem(item, index))
+    .filter(Boolean);
 
-    const category = typeof item.category === 'string' ? item.category.trim() : '';
-    if (!ALLOWED_CATEGORIES.has(category)) {
-      throw new InvalidModelResponseError(
-        `Item at index ${index} has invalid category "${String(item.category)}".`
-      );
-    }
-
-    const id =
-      typeof item.id === 'string' || typeof item.id === 'number'
-        ? String(item.id).trim()
-        : '';
-    const topic = typeof item.topic === 'string' ? item.topic.trim() : '';
-    const summary = typeof item.summary === 'string' ? item.summary.trim() : '';
-    const note = typeof item.note === 'string' ? item.note.trim() : '';
-
-    if (!id || !topic || !summary || !note) {
-      throw new InvalidModelResponseError(
-        `Item at index ${index} is missing required string fields.`
-      );
-    }
-
-    let quote = null;
-    if (category === 'missing') {
-      if (item.quote !== null && item.quote !== undefined && item.quote !== '') {
-        throw new InvalidModelResponseError(
-          `Missing item at index ${index} must have quote set to null.`
-        );
-      }
-      quote = null;
-    } else {
-      if (typeof item.quote !== 'string' || !item.quote.trim()) {
-        throw new InvalidModelResponseError(
-          `Item at index ${index} (${category}) must include an exact quote string.`
-        );
-      }
-      quote = item.quote;
-    }
-
-    return {
-      id,
-      category,
-      topic,
-      summary,
-      quote,
-      note,
-    };
-  });
+  if (normalizedItems.length === 0) {
+    throw new InvalidModelResponseError(
+      'Model output did not contain any usable review items.'
+    );
+  }
 
   return { items: normalizedItems };
 }
