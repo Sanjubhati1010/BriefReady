@@ -91,7 +91,7 @@ export function DraftBriefSection({
       )}
 
       {!isLoading && hasResults && (
-        <div className="editable-section-body">
+        <div className="editable-section-body section-reveal">
           <label htmlFor="draft-brief-editor" className="helper-label">
             Only confirmed items are filled in. Everything else stays &ldquo;To be confirmed&rdquo;. Edit freely before copying:
           </label>

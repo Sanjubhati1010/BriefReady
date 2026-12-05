@@ -3,6 +3,7 @@ import { getCharacterCountInfo } from '../lib/requestUtils.js';
 export function RequestForm({
   requestText,
   onRequestChange,
+  onUseExample,
   onSubmit,
   validationError,
   apiError,
@@ -64,20 +65,40 @@ export function RequestForm({
         )}
 
         {isLoading && (
-          <p className="feedback-message feedback-message--info" role="status" aria-live="polite">
-            <span aria-hidden="true">… </span>
-            Analysing client request. Please wait while we check what is confirmed, unclear, and missing.
+          <p
+            className="feedback-message feedback-message--info loading-banner"
+            role="status"
+            aria-live="polite"
+          >
+            <span className="spinner" aria-hidden="true" />
+            <span>Analysing your request…</span>
           </p>
         )}
 
         <div className="form-actions">
           <button
             type="submit"
-            className="primary-button"
+            className="primary-button button-with-spinner"
             disabled={isLoading}
             aria-busy={isLoading ? 'true' : 'false'}
           >
-            {isLoading ? 'Analysing…' : 'Analyse request'}
+            {isLoading ? (
+              <>
+                <span className="spinner spinner--light" aria-hidden="true" />
+                <span>Analysing your request…</span>
+              </>
+            ) : (
+              'Analyse request'
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="secondary-button example-button"
+            onClick={onUseExample}
+            disabled={isLoading}
+          >
+            Try an example
           </button>
         </div>
       </form>

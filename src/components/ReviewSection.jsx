@@ -122,10 +122,9 @@ export function ReviewSection({
       </div>
 
       {isLoading && (
-        <div className="placeholder-box" role="status" aria-live="polite">
-          <p className="placeholder-empty">
-            Analysing request and checking for vague or unverified details…
-          </p>
+        <div className="placeholder-box loading-banner" role="status" aria-live="polite">
+          <span className="spinner" aria-hidden="true" />
+          <p className="placeholder-empty">Analysing your request…</p>
         </div>
       )}
 
@@ -146,7 +145,7 @@ export function ReviewSection({
       )}
 
       {!isLoading && hasResults && (
-        <>
+        <div className="section-reveal">
           {correctedCount > 0 && (
             <p className="feedback-message feedback-message--info review-correction-note" role="status">
               <span aria-hidden="true">! </span>
@@ -284,7 +283,7 @@ export function ReviewSection({
               })}
             </div>
           </div>
-        </>
+        </div>
       )}
     </section>
   );

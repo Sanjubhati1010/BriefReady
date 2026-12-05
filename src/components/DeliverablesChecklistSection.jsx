@@ -64,7 +64,7 @@ export function DeliverablesChecklistSection({
       )}
 
       {!isLoading && hasResults && (
-        <div className="editable-section-body">
+        <div className="editable-section-body section-reveal">
           <p className="helper-label">
             Check off agreed items or edit the text directly. Unresolved items are marked &ldquo;To be confirmed&rdquo;.
           </p>

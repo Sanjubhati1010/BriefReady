@@ -102,7 +102,7 @@ export function QuestionsSection({
       )}
 
       {!isLoading && hasResults && count > 0 && (
-        <div className="editable-section-body">
+        <div className="editable-section-body section-reveal">
           <p className="helper-label">
             Ordered by priority (1 = Scope &amp; features, 2 = Timeline, 3 = Content, 4 = Budget, 5 = Style, 6 = Definition of done). Edit any question before copying:
           </p>

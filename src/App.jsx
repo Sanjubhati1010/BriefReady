@@ -5,6 +5,7 @@ import {
   validateClientReply,
   validateClientRequest,
 } from './lib/requestUtils.js';
+import { EXAMPLE_REQUEST } from './lib/constants.js';
 import {
   detectVagueTerms,
   mergeVagueTerms,
@@ -52,6 +53,12 @@ export function App() {
 
   function handleRequestChange(nextValue) {
     setRequestText(nextValue);
+    if (validationError) setValidationError('');
+    if (apiError) setApiError('');
+  }
+
+  function handleUseExample() {
+    setRequestText(EXAMPLE_REQUEST);
     if (validationError) setValidationError('');
     if (apiError) setApiError('');
   }
@@ -258,6 +265,7 @@ export function App() {
           <RequestForm
             requestText={requestText}
             onRequestChange={handleRequestChange}
+            onUseExample={handleUseExample}
             onSubmit={handleSubmit}
             validationError={validationError}
             apiError={apiError}

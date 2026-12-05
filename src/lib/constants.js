@@ -1,5 +1,6 @@
 export const MIN_REQUEST_CHARS = 10;
 export const MAX_REQUEST_CHARS = 4000;
+export const EXAMPLE_REQUEST = 'Ek mast sa gym ka poster bana do.';
 
 export const REQUEST_STATUSES = [
   {

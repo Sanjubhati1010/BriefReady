@@ -119,6 +119,7 @@ body {
   border: 1px solid var(--border-default);
   border-radius: 0.625rem;
   padding: 1.25rem;
+  min-width: 0;
 }
 
 .field-header {
@@ -209,10 +210,63 @@ body {
   border: 1px solid var(--confirmed-border);
 }
 
+.loading-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.button-with-spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  border: 2px solid rgba(30, 58, 138, 0.25);
+  border-top-color: var(--accent-primary);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+
+.spinner--light {
+  border-color: rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+}
+
+.section-reveal {
+  animation: sectionFadeIn 240ms ease-out;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sectionFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .form-actions {
   margin-top: 1rem;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-start;
+  gap: 0.75rem;
 }
 
 .primary-button {
@@ -350,6 +404,7 @@ body {
   background-color: var(--bg-page);
   border: 1px solid var(--border-default);
   border-radius: 0.5rem;
+  min-width: 0;
 }
 
 .original-request-header {
@@ -391,6 +446,7 @@ body {
   color: var(--text-primary);
   white-space: pre-wrap;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .vague-highlight {
@@ -400,6 +456,7 @@ body {
   border-bottom: 2px dashed var(--unclear-border);
   border-radius: 0.25rem;
   font-weight: 600;
+  transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
 }
 
 .selected-quote-highlight {
@@ -409,6 +466,7 @@ body {
   border: 1.5px solid var(--accent-primary);
   border-radius: 0.25rem;
   font-weight: 700;
+  transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease, box-shadow 220ms ease;
 }
 
 .vague-highlight.selected-quote-highlight {
@@ -450,6 +508,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  min-width: 0;
 }
 
 .review-group {
@@ -457,6 +516,7 @@ body {
   background-color: var(--bg-page);
   border: 1.5px solid var(--border-default);
   border-radius: 0.5rem;
+  min-width: 0;
 }
 
 .review-group--confirmed {
@@ -519,6 +579,9 @@ body {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-default);
   border-radius: 0.375rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  transition: background-color 220ms ease, border-color 220ms ease;
 }
 
 .review-item--selected {
@@ -541,6 +604,7 @@ body {
   border: 0;
   border-radius: 0.375rem;
   cursor: pointer;
+  transition: background-color 200ms ease;
 }
 
 .review-item-button:hover {
@@ -781,6 +845,8 @@ body {
   background-color: var(--bg-page);
   border: 1px solid var(--border-default);
   border-radius: 0.4375rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .question-meta {
@@ -837,12 +903,19 @@ body {
     padding: 1.5rem 0 1rem;
   }
 
-  .card {
-    padding: 1rem;
+  .container {
+    padding: 0 0.75rem;
   }
 
-  .primary-button {
+  .card {
+    padding: 0.875rem;
+  }
+
+  .primary-button,
+  .form-actions .secondary-button,
+  .export-actions .secondary-button {
     width: 100%;
+    min-height: 44px;
   }
 
   .checklist-row {
@@ -850,6 +923,27 @@ body {
   }
 
   .checklist-input {
-    flex: 1 1 180px;
+    flex: 1 1 150px;
+  }
+
+  .questions-list {
+    padding-left: 1.125rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+
+  .section-reveal {
+    animation: none;
+  }
+
+  .vague-highlight,
+  .selected-quote-highlight,
+  .review-item,
+  .review-item-button {
+    transition: none;
   }
 }
