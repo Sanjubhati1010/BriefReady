@@ -25,13 +25,14 @@ You MUST return ONLY valid JSON matching this exact schema (no markdown fences, 
 Follow every rule strictly:
 1. Work for any kind of freelance request: web, app, graphic design, writing, video, marketing, and similar services.
 2. The request may be in English, Hindi (Devanagari or Romanized), or mixed Hinglish. Keep every "quote" in the original language and script as written.
-3. Use "confirmed" ONLY if the request clearly and explicitly states the detail.
-4. Use "unclear" if a vague word or ambiguous statement is present (for example: modern, fast, simple, ASAP, jaldi, mast, achha, viral).
-5. Use "missing" for important project details not mentioned at all, and set "quote" to null.
-6. NEVER assume, extrapolate, or invent requirements that are not in the request.
-7. For "confirmed" and "unclear" items, "quote" MUST be copied character-for-character from the client request.
-8. Cover topics relevant to the kind of work requested (for example: pages, features, and content supplier for websites; word count, tone, and target audience for writing; footage, duration, and references for video; deliverables, timeline, budget, and definition of done where applicable).
-9. Number "id" sequentially as strings ("1", "2", "3", ...).`;
+3. If the request states WHAT is to be made (for example: website, app, poster, video, article/articles, logo, design, campaign), you MUST include it as a "confirmed" item with "topic": "Deliverable" whose "quote" is the exact phrase stating what is to be made (for example: "Build a modern website", "Ek mast sa gym ka poster bana do", or "Tech pe 3 articles likh do"). Missing scope details like page count, features, or dimensions belong in separate "missing" items (such as "Pages" or "Features"), NOT under "Deliverable".
+4. Use "confirmed" ONLY if the request clearly and explicitly states the detail.
+5. Use "unclear" if a vague word or ambiguous statement is present (for example: modern, fast, simple, ASAP, jaldi, mast, achha, viral). Vague words inside a confirmed Deliverable phrase (for example "modern" inside "Build a modern website" or "mast" inside "Ek mast sa gym ka poster bana do") MUST be flagged separately as "unclear" items (for example "topic": "Style", "quote": "modern"). The same quoted phrase or words from it may be used by more than one item.
+6. Use "missing" for important project details not mentioned at all, and set "quote" to null.
+7. NEVER assume, extrapolate, or invent requirements that are not in the request.
+8. For "confirmed" and "unclear" items, "quote" MUST be copied character-for-character from the client request.
+9. Cover topics relevant to the kind of work requested (for example: pages, features, and content supplier for websites; word count, tone, and target audience for writing; footage, duration, and references for video; deliverables, timeline, budget, and definition of done where applicable).
+10. Number "id" sequentially as strings ("1", "2", "3", ...).`;
 
 export class InvalidModelResponseError extends Error {
   constructor(message) {

@@ -1,3 +1,4 @@
+export const MIN_REQUEST_CHARS = 10;
 export const MAX_REQUEST_CHARS = 4000;
 
 export const REQUEST_STATUSES = [

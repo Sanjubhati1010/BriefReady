@@ -2,14 +2,33 @@ import { useState } from 'react';
 import { RequestForm } from './components/RequestForm.jsx';
 import { PlaceholderSections } from './components/PlaceholderSections.jsx';
 import { validateClientRequest } from './lib/requestUtils.js';
-import { detectVagueTerms, validateItems } from './lib/analysisUtils.js';
+import {
+  detectVagueTerms,
+  mergeVagueTerms,
+  validateItems,
+} from './lib/analysisUtils.js';
+import {
+  buildClientQuestions,
+  buildDeliverablesChecklist,
+  buildDraftBrief,
+} from './lib/briefGenerators.js';
 
 export function App() {
   const [requestText, setRequestText] = useState('');
   const [validationError, setValidationError] = useState('');
   const [apiError, setApiError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  // Analysed state
   const [analysisItems, setAnalysisItems] = useState(null);
+  const [analysedText, setAnalysedText] = useState('');
+  const [vagueMatches, setVagueMatches] = useState([]);
+  const [correctedCount, setCorrectedCount] = useState(0);
+
+  // Editable output sections generated deterministically in code (no extra AI calls)
+  const [draftBriefText, setDraftBriefText] = useState('');
+  const [checklistItems, setChecklistItems] = useState([]);
+  const [clientQuestions, setClientQuestions] = useState([]);
 
   function handleRequestChange(nextValue) {
     setRequestText(nextValue);
@@ -27,6 +46,7 @@ export function App() {
       return;
     }
 
+    // Reject empty, under-10-character, or over-limit requests before calling the API
     const error = validateClientRequest(requestText);
     if (error) {
       setValidationError(error);
@@ -64,9 +84,22 @@ export function App() {
         return;
       }
 
-      const validated = validateItems(payload?.items, submittedText);
-      const reviewed = detectVagueTerms(validated, submittedText);
-      setAnalysisItems(reviewed);
+      // Layer 1: verify quotes exist in the original text (downgrade unverified ones)
+      const { items: validatedItems, correctedCount: verifiedCorrections } =
+        validateItems(submittedText, payload?.items);
+
+      // Layer 2: detect vague English/Hindi/Hinglish phrases and merge into Unclear
+      const matches = detectVagueTerms(submittedText);
+      const reviewedItems = mergeVagueTerms(validatedItems, submittedText);
+
+      // Generate all three editable sections in code without calling the model again
+      setAnalysedText(submittedText);
+      setVagueMatches(matches);
+      setCorrectedCount(verifiedCorrections);
+      setAnalysisItems(reviewedItems);
+      setDraftBriefText(buildDraftBrief(reviewedItems));
+      setChecklistItems(buildDeliverablesChecklist(reviewedItems));
+      setClientQuestions(buildClientQuestions(reviewedItems));
     } catch {
       setApiError(
         'Could not connect to /api/analyse. Make sure the server is running and try again.'
@@ -75,6 +108,46 @@ export function App() {
       setIsLoading(false);
     }
   }
+
+  function handleToggleChecklistItem(id) {
+    setChecklistItems((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, checked: !item.checked } : item
+      )
+    );
+  }
+
+  function handleChangeChecklistText(id, nextText) {
+    setChecklistItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, text: nextText } : item))
+    );
+  }
+
+  function handleAddChecklistItem() {
+    setChecklistItems((prev) => [
+      ...prev,
+      {
+        id: `chk-custom-${Date.now()}`,
+        text: 'New deliverable: To be confirmed',
+        checked: false,
+        status: 'tbc',
+      },
+    ]);
+  }
+
+  function handleRemoveChecklistItem(id) {
+    setChecklistItems((prev) => prev.filter((item) => item.id !== id));
+  }
+
+  function handleChangeQuestionText(id, nextText) {
+    setClientQuestions((prev) =>
+      prev.map((question) =>
+        question.id === id ? { ...question, text: nextText } : question
+      )
+    );
+  }
+
+  const activeError = validationError || apiError;
 
   return (
     <div className="page-shell">
@@ -102,7 +175,23 @@ export function App() {
             apiError={apiError}
             isLoading={isLoading}
           />
-          <PlaceholderSections analysisItems={analysisItems} isLoading={isLoading} />
+          <PlaceholderSections
+            analysisItems={analysisItems}
+            analysedText={analysedText}
+            vagueMatches={vagueMatches}
+            correctedCount={correctedCount}
+            draftBriefText={draftBriefText}
+            onDraftBriefChange={setDraftBriefText}
+            checklistItems={checklistItems}
+            onToggleChecklistItem={handleToggleChecklistItem}
+            onChangeChecklistText={handleChangeChecklistText}
+            onAddChecklistItem={handleAddChecklistItem}
+            onRemoveChecklistItem={handleRemoveChecklistItem}
+            clientQuestions={clientQuestions}
+            onChangeQuestionText={handleChangeQuestionText}
+            isLoading={isLoading}
+            errorMessage={activeError}
+          />
         </div>
       </main>
     </div>

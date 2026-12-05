@@ -1,36 +1,64 @@
-import { PLACEHOLDER_SECTIONS } from '../lib/constants.js';
 import { ReviewSection } from './ReviewSection.jsx';
+import { DraftBriefSection } from './DraftBriefSection.jsx';
+import { DeliverablesChecklistSection } from './DeliverablesChecklistSection.jsx';
+import { QuestionsSection } from './QuestionsSection.jsx';
 
-export function PlaceholderSections({ analysisItems, isLoading }) {
-  const remainingSections = PLACEHOLDER_SECTIONS.filter(
-    (section) => section.id !== 'review'
-  );
+export function PlaceholderSections({
+  analysisItems,
+  analysedText,
+  vagueMatches,
+  correctedCount,
+  draftBriefText,
+  onDraftBriefChange,
+  checklistItems,
+  onToggleChecklistItem,
+  onChangeChecklistText,
+  onAddChecklistItem,
+  onRemoveChecklistItem,
+  clientQuestions,
+  onChangeQuestionText,
+  isLoading,
+  errorMessage,
+}) {
+  const hasResults = Array.isArray(analysisItems);
 
   return (
     <div className="results-stack" aria-label="Analysis output sections">
-      <ReviewSection items={analysisItems} isLoading={isLoading} />
+      <ReviewSection
+        items={analysisItems}
+        originalText={analysedText}
+        vagueMatches={vagueMatches}
+        correctedCount={correctedCount}
+        isLoading={isLoading}
+        errorMessage={errorMessage}
+      />
 
-      {remainingSections.map((section) => (
-        <section
-          key={section.id}
-          id={section.id}
-          className="card output-section"
-          aria-labelledby={`${section.id}-heading`}
-        >
-          <div className="section-header">
-            <h2 id={`${section.id}-heading`} className="section-title">
-              {section.title}
-            </h2>
-            <span className="section-badge" aria-label="Status: Pending analysis">
-              Empty
-            </span>
-          </div>
+      <DraftBriefSection
+        briefText={draftBriefText}
+        onChange={onDraftBriefChange}
+        isLoading={isLoading}
+        hasResults={hasResults}
+        errorMessage={errorMessage}
+      />
 
-          <div className="placeholder-box">
-            <p className="placeholder-empty">{section.emptyText}</p>
-          </div>
-        </section>
-      ))}
+      <DeliverablesChecklistSection
+        items={checklistItems}
+        onToggle={onToggleChecklistItem}
+        onTextChange={onChangeChecklistText}
+        onAdd={onAddChecklistItem}
+        onRemove={onRemoveChecklistItem}
+        isLoading={isLoading}
+        hasResults={hasResults}
+        errorMessage={errorMessage}
+      />
+
+      <QuestionsSection
+        questions={clientQuestions}
+        onQuestionChange={onChangeQuestionText}
+        isLoading={isLoading}
+        hasResults={hasResults}
+        errorMessage={errorMessage}
+      />
     </div>
   );
 }

@@ -1,30 +1,64 @@
 const VALID_CATEGORIES = new Set(['confirmed', 'unclear', 'missing']);
+const UNVERIFIED_QUOTE_NOTE = 'Quote could not be verified in the original text';
 
+// Ordered with multi-word phrases before single words so e.g. "simple si"
+// matches as a single phrase rather than double-matching "simple".
 const VAGUE_TERM_RULES = [
   {
-    terms: ['modern', 'clean', 'nice', 'good', 'great', 'best', 'cool', 'awesome', 'attractive', 'catchy', 'mast', 'achha', 'accha', 'acha', 'badhiya', 'badiya', 'sundar', 'shaandaar', 'shandaar', 'zabardast'],
-    topic: 'Style',
-    note: 'Subjective style or quality word — ask for reference examples or concrete criteria.',
+    terms: ['tum dekh lo', 'apne hisab se', 'apne hisaab se'],
+    topic: 'Decision criteria',
+    reason: 'delegates creative or technical decisions without clear criteria',
   },
   {
-    terms: ['fast', 'quick', 'quickly', 'asap', 'soon', 'urgent', 'urgently', 'immediately', 'jaldi', 'fatafat', 'turant'],
-    topic: 'Timeline',
-    note: 'Ambiguous timeframe — ask for a specific target date or milestone deadline.',
-  },
-  {
-    terms: ['simple', 'basic', 'easy', 'etc', 'wagaira', 'wagerah', 'vagerah', 'vagera'],
+    terms: ['zyada nahi', 'zyada nhi'],
     topic: 'Scope',
-    note: 'Open-ended scope term — list exact deliverables or features to avoid scope creep.',
+    reason: 'no measurable upper limit on work or budget',
   },
   {
-    terms: ['viral', 'trending', 'engaging'],
+    terms: ['simple si'],
+    topic: 'Style & Scope',
+    reason: 'subjective Hinglish phrase with no concrete scope or reference',
+  },
+  {
+    terms: ['user-friendly', 'user friendly'],
+    topic: 'Usability',
+    reason: 'broad usability goal with no measurable acceptance criteria',
+  },
+  {
+    terms: [
+      'modern',
+      'nice',
+      'good',
+      'beautiful',
+      'professional',
+      'clean',
+      'attractive',
+      'mast',
+      'achha',
+      'achhi',
+      'acchi',
+      'accha',
+      'acha',
+      'badhiya',
+      'badiya',
+    ],
+    topic: 'Style',
+    reason: 'no measurable meaning; needs concrete examples or guidelines',
+  },
+  {
+    terms: ['fast', 'quickly', 'asap', 'urgent', 'jaldi'],
+    topic: 'Timeline',
+    reason: 'no measurable deadline or target delivery date',
+  },
+  {
+    terms: ['simple', 'thoda'],
+    topic: 'Scope',
+    reason: 'vague scope qualifier with no defined boundaries',
+  },
+  {
+    terms: ['viral'],
     topic: 'Goals',
-    note: 'Outcome-based buzzword — clarify measurable deliverables rather than guaranteed results.',
-  },
-  {
-    terms: ['cheap', 'cheapest', 'affordable', 'reasonable', 'sasta'],
-    topic: 'Budget',
-    note: 'Unspecified price expectation — confirm an actual budget range before quoting.',
+    reason: 'unmeasurable outcome buzzword',
   },
 ];
 
@@ -32,27 +66,26 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function buildWordPattern(term) {
+function buildWordPattern(term, flags = 'iu') {
   const parts = term.trim().split(/\s+/).map(escapeRegExp);
-  return new RegExp(`(?<![\\p{L}\\p{N}_])${parts.join('\\s+')}(?![\\p{L}\\p{N}_])`, 'iu');
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}_])${parts.join('\\s+')}(?![\\p{L}\\p{N}_])`,
+    flags
+  );
 }
 
-function findExactSliceInText(requestText, quote) {
-  if (typeof requestText !== 'string' || typeof quote !== 'string') {
+/**
+ * Finds `quote` inside `originalText` ignoring case and extra whitespace,
+ * returning the exact matched substring from `originalText` or null.
+ */
+function findMatchingQuoteInText(originalText, quote) {
+  if (typeof originalText !== 'string' || typeof quote !== 'string') {
     return null;
-  }
-
-  if (!quote.trim()) {
-    return null;
-  }
-
-  if (requestText.includes(quote)) {
-    return quote;
   }
 
   const trimmed = quote.trim();
-  if (requestText.includes(trimmed)) {
-    return trimmed;
+  if (!trimmed) {
+    return null;
   }
 
   const tokens = trimmed.split(/\s+/).filter(Boolean);
@@ -60,45 +93,30 @@ function findExactSliceInText(requestText, quote) {
     return null;
   }
 
-  const flexibleWhitespaceRegex = new RegExp(
-    tokens.map(escapeRegExp).join('\\s+'),
-    'u'
-  );
-  const match = requestText.match(flexibleWhitespaceRegex);
+  const pattern = new RegExp(tokens.map(escapeRegExp).join('\\s+'), 'iu');
+  const match = originalText.match(pattern);
   return match ? match[0] : null;
 }
 
-function findVagueMatchInString(text) {
-  if (typeof text !== 'string' || !text.trim()) {
-    return null;
-  }
-
-  for (const rule of VAGUE_TERM_RULES) {
-    for (const term of rule.terms) {
-      const regex = buildWordPattern(term);
-      const match = regex.exec(text);
-      if (match) {
-        return { term, matchedText: match[0], rule };
-      }
-    }
-  }
-
-  return null;
-}
-
 /**
- * Validates and grounds raw analysis items returned by /api/analyse against the
- * original client request text so unverified or invented details are never shown as Confirmed.
+ * Reliability Layer 1:
+ * Verifies every quoted phrase against `originalText` (case-insensitive,
+ * ignoring extra whitespace). Unverified quotes are removed and confirmed
+ * items with fake quotes are downgraded to "unclear". Missing items always
+ * have quote = null.
+ *
+ * Returns `{ items, correctedCount }`.
  */
-export function validateItems(rawItems, originalRequestText = '') {
-  if (!Array.isArray(rawItems)) {
-    return [];
+export function validateItems(originalText, items) {
+  const safeText = typeof originalText === 'string' ? originalText : '';
+  if (!Array.isArray(items)) {
+    return { items: [], correctedCount: 0 };
   }
 
-  const validated = [];
-  const seenKeys = new Set();
+  const cleanedItems = [];
+  let correctedCount = 0;
 
-  rawItems.forEach((rawItem, index) => {
+  items.forEach((rawItem, index) => {
     if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) {
       return;
     }
@@ -122,19 +140,31 @@ export function validateItems(rawItems, originalRequestText = '') {
     let category = rawCategory;
     let note = typeof rawItem.note === 'string' ? rawItem.note.trim() : '';
     let quote = null;
+    let wasCorrected = false;
 
-    if (category !== 'missing') {
-      const verifiedQuote = findExactSliceInText(originalRequestText, rawItem.quote);
-      if (verifiedQuote) {
-        quote = verifiedQuote;
+    if (category === 'missing') {
+      if (rawItem.quote !== null && rawItem.quote !== undefined && String(rawItem.quote).trim() !== '') {
+        wasCorrected = true;
+      }
+      quote = null;
+    } else {
+      const hasRawQuote = typeof rawItem.quote === 'string' && rawItem.quote.trim() !== '';
+
+      if (hasRawQuote) {
+        const verifiedQuote = findMatchingQuoteInText(safeText, rawItem.quote);
+        if (verifiedQuote) {
+          quote = verifiedQuote;
+        } else {
+          category = 'unclear';
+          quote = null;
+          note = UNVERIFIED_QUOTE_NOTE;
+          wasCorrected = true;
+        }
       } else if (category === 'confirmed') {
         category = 'unclear';
         quote = null;
-        const warning =
-          'Could not verify a matching quote verbatim in the original request; confirm with the client.';
-        note = note ? `${note} (${warning})` : warning;
-      } else {
-        quote = null;
+        note = UNVERIFIED_QUOTE_NOTE;
+        wasCorrected = true;
       }
     }
 
@@ -147,11 +177,9 @@ export function validateItems(rawItems, originalRequestText = '') {
             : 'Important detail not mentioned in the request.';
     }
 
-    const dedupeKey = `${category}::${topic.toLowerCase()}::${(quote || summary).toLowerCase()}`;
-    if (seenKeys.has(dedupeKey)) {
-      return;
+    if (wasCorrected) {
+      correctedCount += 1;
     }
-    seenKeys.add(dedupeKey);
 
     const id =
       typeof rawItem.id === 'string' && rawItem.id.trim()
@@ -160,7 +188,7 @@ export function validateItems(rawItems, originalRequestText = '') {
           ? String(rawItem.id)
           : String(index + 1);
 
-    validated.push({
+    cleanedItems.push({
       id,
       category,
       topic,
@@ -170,88 +198,125 @@ export function validateItems(rawItems, originalRequestText = '') {
     });
   });
 
-  return validated;
+  return { items: cleanedItems, correctedCount };
 }
 
 /**
- * Checks validated items for vague English/Hindi/Hinglish terms (downgrading any
- * falsely Confirmed items to Unclear) and surfaces any unflagged vague terms found
- * verbatim in the client request.
+ * Reliability Layer 2:
+ * Scans `originalText` for vague English, Hindi, and Hinglish terms.
+ * Returns each match with `{ term, start, end, topic, reason }`.
  */
-export function detectVagueTerms(items, originalRequestText = '') {
+export function detectVagueTerms(originalText) {
+  if (typeof originalText !== 'string' || !originalText.trim()) {
+    return [];
+  }
+
+  const matches = [];
+  const occupiedRanges = [];
+
+  const overlapsOccupied = (start, end) =>
+    occupiedRanges.some((range) => start < range.end && end > range.start);
+
+  for (const rule of VAGUE_TERM_RULES) {
+    for (const term of rule.terms) {
+      const regex = buildWordPattern(term, 'giu');
+      let match;
+      while ((match = regex.exec(originalText)) !== null) {
+        const start = match.index;
+        const end = start + match[0].length;
+        if (overlapsOccupied(start, end)) {
+          continue;
+        }
+        occupiedRanges.push({ start, end });
+        matches.push({
+          term: match[0],
+          start,
+          end,
+          topic: rule.topic,
+          reason: rule.reason,
+        });
+      }
+    }
+  }
+
+  matches.sort((a, b) => a.start - b.start);
+  return matches;
+}
+
+/**
+ * Ensures every vague term detected in `originalText` is flagged as an
+ * "unclear" item in the review list even if the model missed it.
+ */
+export function mergeVagueTerms(items, originalText) {
   const safeItems = Array.isArray(items) ? items : [];
+  const detectedMatches = detectVagueTerms(originalText);
 
   const updatedItems = safeItems.map((item) => {
     if (item.category !== 'confirmed') {
       return item;
     }
 
-    const vagueInSummary = findVagueMatchInString(item.summary);
-    const quoteWordCount = (item.quote || '').trim().split(/\s+/).filter(Boolean).length;
-    const vagueInShortQuote =
-      quoteWordCount > 0 && quoteWordCount <= 3
-        ? findVagueMatchInString(item.quote)
-        : null;
-    const vagueFound = vagueInSummary || vagueInShortQuote;
-
-    if (!vagueFound) {
+    // Never downgrade a confirmed Deliverable just because the phrase also contains
+    // a descriptive adjective (e.g. "modern" in "Build a modern website"); the vague
+    // word is flagged separately as an Unclear item below.
+    if ((item.topic || '').trim().toLowerCase() === 'deliverable') {
       return item;
     }
 
-    const extraNote = `Contains vague term "${vagueFound.matchedText}" — ${vagueFound.rule.note}`;
+    const trimmedQuote = (item.quote || '').trim();
+    const exactQuoteVague = detectedMatches.find(
+      (m) => m.term.trim().toLowerCase() === trimmedQuote.toLowerCase()
+    );
+    const summaryVague = detectedMatches.find((m) =>
+      buildWordPattern(m.term, 'iu').test(item.summary)
+    );
+
+    const match = exactQuoteVague || summaryVague;
+    if (!match) {
+      return item;
+    }
+
     return {
       ...item,
       category: 'unclear',
-      note: item.note.includes(vagueFound.matchedText)
+      note: item.note.includes(match.reason)
         ? item.note
-        : `${item.note} ${extraNote}`,
+        : `${item.note} Vague phrase "${match.term}": ${match.reason}.`,
     };
   });
 
-  if (typeof originalRequestText !== 'string' || !originalRequestText.trim()) {
-    return updatedItems;
-  }
+  const seenTerms = new Set();
+  let extraIndex = 1;
 
-  const flaggedTerms = new Set();
-  for (const item of updatedItems) {
-    if (item.category !== 'unclear') {
+  for (const match of detectedMatches) {
+    const normalizedTerm = match.term.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (seenTerms.has(normalizedTerm)) {
       continue;
     }
-    for (const rule of VAGUE_TERM_RULES) {
-      for (const term of rule.terms) {
-        const regex = buildWordPattern(term);
-        if (
-          (item.quote && regex.test(item.quote)) ||
-          (item.summary && regex.test(item.summary))
-        ) {
-          flaggedTerms.add(term.toLowerCase());
-        }
-      }
-    }
-  }
 
-  let extraIndex = 1;
-  for (const rule of VAGUE_TERM_RULES) {
-    for (const term of rule.terms) {
-      if (flaggedTerms.has(term.toLowerCase())) {
-        continue;
-      }
+    const pattern = buildWordPattern(match.term, 'iu');
+    const alreadyCovered = updatedItems.some(
+      (item) =>
+        item.category === 'unclear' &&
+        ((item.quote && pattern.test(item.quote)) ||
+          (item.summary && pattern.test(item.summary)))
+    );
 
-      const regex = buildWordPattern(term);
-      const match = regex.exec(originalRequestText);
-      if (match) {
-        flaggedTerms.add(term.toLowerCase());
-        updatedItems.push({
-          id: `vague-${extraIndex}`,
-          category: 'unclear',
-          topic: rule.topic,
-          summary: `The word "${match[0]}" is ambiguous and needs concrete definition.`,
-          quote: match[0],
-          note: rule.note,
-        });
-        extraIndex += 1;
-      }
+    if (alreadyCovered) {
+      seenTerms.add(normalizedTerm);
+      continue;
     }
+
+    seenTerms.add(normalizedTerm);
+    updatedItems.push({
+      id: `vague-${extraIndex}`,
+      category: 'unclear',
+      topic: match.topic,
+      summary: `The phrase "${match.term}" needs concrete definition.`,
+      quote: match.term,
+      note: match.reason,
+    });
+    extraIndex += 1;
   }
 
   return updatedItems;
