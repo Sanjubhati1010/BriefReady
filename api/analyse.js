@@ -1,0 +1,258 @@
+import { callModel, LlmServiceError } from './llm.js';
+
+export const MAX_REQUEST_CHARS = 4000;
+const ALLOWED_CATEGORIES = new Set(['confirmed', 'unclear', 'missing']);
+const MAX_BODY_BYTES = 64 * 1024;
+
+export const SYSTEM_PROMPT = `You are BriefReady, an analyst that converts a freelancer's client project request into structured scope-review items.
+
+You MUST return ONLY valid JSON matching this exact schema (no markdown fences, no commentary, no extra top-level keys):
+{
+  "items": [
+    {
+      "id": "1",
+      "category": "confirmed" | "unclear" | "missing",
+      "topic": "short label, e.g. Deliverable, Style, Timeline, Pages, Features, Content supplier, Budget, Definition of done",
+      "summary": "one short sentence",
+      "quote": "EXACT words copied from the request, or null for missing",
+      "note": "why it is unclear or why it matters"
+    }
+  ]
+}
+
+Follow every rule strictly:
+1. Work for any kind of freelance request: web, app, graphic design, writing, video, marketing, and similar services.
+2. The request may be in English, Hindi (Devanagari or Romanized), or mixed Hinglish. Keep every "quote" in the original language and script as written.
+3. Use "confirmed" ONLY if the request clearly and explicitly states the detail.
+4. Use "unclear" if a vague word or ambiguous statement is present (for example: modern, fast, simple, ASAP, jaldi, mast, achha, viral).
+5. Use "missing" for important project details not mentioned at all, and set "quote" to null.
+6. NEVER assume, extrapolate, or invent requirements that are not in the request.
+7. For "confirmed" and "unclear" items, "quote" MUST be copied character-for-character from the client request.
+8. Cover topics relevant to the kind of work requested (for example: pages, features, and content supplier for websites; word count, tone, and target audience for writing; footage, duration, and references for video; deliverables, timeline, budget, and definition of done where applicable).
+9. Number "id" sequentially as strings ("1", "2", "3", ...).`;
+
+export class InvalidModelResponseError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'InvalidModelResponseError';
+  }
+}
+
+export function stripMarkdownFences(rawText) {
+  if (typeof rawText !== 'string') {
+    return '';
+  }
+  const trimmed = rawText.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenced ? fenced[1].trim() : trimmed;
+}
+
+export function parseAndValidateAnalysis(rawText) {
+  const cleaned = stripMarkdownFences(rawText);
+  if (!cleaned) {
+    throw new InvalidModelResponseError('Model returned an empty response.');
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    throw new InvalidModelResponseError('Model output is not valid JSON.');
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new InvalidModelResponseError('Model output must be a JSON object.');
+  }
+
+  if (!Array.isArray(parsed.items)) {
+    throw new InvalidModelResponseError('Model output must include an "items" array.');
+  }
+
+  const normalizedItems = parsed.items.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new InvalidModelResponseError(`Item at index ${index} must be an object.`);
+    }
+
+    const category = typeof item.category === 'string' ? item.category.trim() : '';
+    if (!ALLOWED_CATEGORIES.has(category)) {
+      throw new InvalidModelResponseError(
+        `Item at index ${index} has invalid category "${String(item.category)}".`
+      );
+    }
+
+    const id =
+      typeof item.id === 'string' || typeof item.id === 'number'
+        ? String(item.id).trim()
+        : '';
+    const topic = typeof item.topic === 'string' ? item.topic.trim() : '';
+    const summary = typeof item.summary === 'string' ? item.summary.trim() : '';
+    const note = typeof item.note === 'string' ? item.note.trim() : '';
+
+    if (!id || !topic || !summary || !note) {
+      throw new InvalidModelResponseError(
+        `Item at index ${index} is missing required string fields.`
+      );
+    }
+
+    let quote = null;
+    if (category === 'missing') {
+      if (item.quote !== null && item.quote !== undefined && item.quote !== '') {
+        throw new InvalidModelResponseError(
+          `Missing item at index ${index} must have quote set to null.`
+        );
+      }
+      quote = null;
+    } else {
+      if (typeof item.quote !== 'string' || !item.quote.trim()) {
+        throw new InvalidModelResponseError(
+          `Item at index ${index} (${category}) must include an exact quote string.`
+        );
+      }
+      quote = item.quote;
+    }
+
+    return {
+      id,
+      category,
+      topic,
+      summary,
+      quote,
+      note,
+    };
+  });
+
+  return { items: normalizedItems };
+}
+
+function buildUserPrompt(text) {
+  return `Analyse the following client project request and return ONLY the JSON object specified in your instructions.\n\nClient request:\n"""\n${text}\n"""`;
+}
+
+function buildRetryPrompt(text) {
+  return `Your previous output was not valid JSON matching the required schema. Return ONLY raw JSON with an "items" array (no markdown fences, no explanation).\n\nClient request:\n"""\n${text}\n"""`;
+}
+
+async function readRequestBody(req) {
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') {
+      try {
+        return JSON.parse(req.body);
+      } catch {
+        return { __parseError: 'Invalid JSON in request body.' };
+      }
+    }
+    return req.body;
+  }
+
+  if (typeof req[Symbol.asyncIterator] === 'function') {
+    const chunks = [];
+    let totalBytes = 0;
+
+    for await (const chunk of req) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+      totalBytes += buffer.length;
+      if (totalBytes > MAX_BODY_BYTES) {
+        return { __tooLarge: true };
+      }
+      chunks.push(buffer);
+    }
+
+    const raw = Buffer.concat(chunks).toString('utf8').trim();
+    if (!raw) {
+      return null;
+    }
+
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return { __parseError: 'Invalid JSON in request body.' };
+    }
+  }
+
+  return null;
+}
+
+export function validateInputBody(body) {
+  if (body && body.__tooLarge) {
+    return { status: 413, error: 'Request body is too large.' };
+  }
+
+  if (body && body.__parseError) {
+    return { status: 400, error: body.__parseError };
+  }
+
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return {
+      status: 400,
+      error: 'Request body must be a JSON object with a "text" field.',
+    };
+  }
+
+  if (body.text === undefined || body.text === null) {
+    return { status: 400, error: 'Missing required field "text".' };
+  }
+
+  if (typeof body.text !== 'string') {
+    return { status: 400, error: 'Field "text" must be a string.' };
+  }
+
+  if (!body.text.trim()) {
+    return { status: 400, error: 'Client request text cannot be empty.' };
+  }
+
+  if (body.text.length > MAX_REQUEST_CHARS) {
+    return {
+      status: 400,
+      error: `Client request exceeds ${MAX_REQUEST_CHARS} characters.`,
+    };
+  }
+
+  return null;
+}
+
+export async function analyseClientRequest(text, modelCaller = callModel) {
+  const firstRaw = await modelCaller(SYSTEM_PROMPT, buildUserPrompt(text));
+
+  try {
+    return parseAndValidateAnalysis(firstRaw);
+  } catch (firstError) {
+    if (!(firstError instanceof InvalidModelResponseError)) {
+      throw firstError;
+    }
+
+    const retryRaw = await modelCaller(SYSTEM_PROMPT, buildRetryPrompt(text));
+    return parseAndValidateAnalysis(retryRaw);
+  }
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ error: 'Method not allowed. Use POST.' });
+  }
+
+  const body = await readRequestBody(req);
+  const validationError = validateInputBody(body);
+  if (validationError) {
+    return res.status(validationError.status).json({ error: validationError.error });
+  }
+
+  try {
+    const result = await analyseClientRequest(body.text);
+    return res.status(200).json(result);
+  } catch (error) {
+    if (error instanceof LlmServiceError) {
+      return res.status(error.status).json({ error: error.message });
+    }
+
+    if (error instanceof InvalidModelResponseError) {
+      return res.status(502).json({
+        error: 'The AI service returned an invalid response format. Please try again.',
+      });
+    }
+
+    return res.status(500).json({
+      error: 'Unexpected server error while analysing the request.',
+    });
+  }
+}
