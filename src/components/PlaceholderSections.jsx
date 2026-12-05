@@ -1,9 +1,16 @@
-import { PLACEHOLDER_SECTIONS, REQUEST_STATUSES } from '../lib/constants.js';
+import { PLACEHOLDER_SECTIONS } from '../lib/constants.js';
+import { ReviewSection } from './ReviewSection.jsx';
 
-export function PlaceholderSections() {
+export function PlaceholderSections({ analysisItems, isLoading }) {
+  const remainingSections = PLACEHOLDER_SECTIONS.filter(
+    (section) => section.id !== 'review'
+  );
+
   return (
     <div className="results-stack" aria-label="Analysis output sections">
-      {PLACEHOLDER_SECTIONS.map((section) => (
+      <ReviewSection items={analysisItems} isLoading={isLoading} />
+
+      {remainingSections.map((section) => (
         <section
           key={section.id}
           id={section.id}
@@ -19,32 +26,9 @@ export function PlaceholderSections() {
             </span>
           </div>
 
-          {section.id === 'review' && (
-            <div className="status-legend" aria-label="Review status categories">
-              {REQUEST_STATUSES.map((status) => (
-                <span
-                  key={status.key}
-                  className={`status-tag status-tag--${status.key}`}
-                  title={status.description}
-                >
-                  <span className="status-symbol" aria-hidden="true">
-                    {status.symbol}
-                  </span>
-                  <span>{status.label}</span>
-                </span>
-              ))}
-            </div>
-          )}
-
-          {section.type === 'list' ? (
-            <ul className="placeholder-list" aria-label={`${section.title} points`}>
-              <li className="placeholder-empty">{section.emptyText}</li>
-            </ul>
-          ) : (
-            <div className="placeholder-box">
-              <p className="placeholder-empty">{section.emptyText}</p>
-            </div>
-          )}
+          <div className="placeholder-box">
+            <p className="placeholder-empty">{section.emptyText}</p>
+          </div>
         </section>
       ))}
     </div>

@@ -2,36 +2,78 @@ import { useState } from 'react';
 import { RequestForm } from './components/RequestForm.jsx';
 import { PlaceholderSections } from './components/PlaceholderSections.jsx';
 import { validateClientRequest } from './lib/requestUtils.js';
+import { detectVagueTerms, validateItems } from './lib/analysisUtils.js';
 
 export function App() {
   const [requestText, setRequestText] = useState('');
   const [validationError, setValidationError] = useState('');
-  const [statusMessage, setStatusMessage] = useState('');
+  const [apiError, setApiError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [analysisItems, setAnalysisItems] = useState(null);
 
   function handleRequestChange(nextValue) {
     setRequestText(nextValue);
     if (validationError) {
       setValidationError('');
     }
-    if (statusMessage) {
-      setStatusMessage('');
+    if (apiError) {
+      setApiError('');
     }
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    if (isLoading) {
+      return;
+    }
 
     const error = validateClientRequest(requestText);
     if (error) {
       setValidationError(error);
-      setStatusMessage('');
+      setApiError('');
       return;
     }
 
+    const submittedText = requestText;
     setValidationError('');
-    setStatusMessage(
-      'AI analysis is not connected yet. The placeholder sections below will be populated once the backend is enabled.'
-    );
+    setApiError('');
+    setIsLoading(true);
+
+    try {
+      const response = await fetch('/api/analyse', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ text: submittedText }),
+      });
+
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        const message =
+          typeof payload?.error === 'string' && payload.error.trim()
+            ? payload.error
+            : 'Unable to analyse the request right now. Please try again.';
+        setApiError(message);
+        return;
+      }
+
+      const validated = validateItems(payload?.items, submittedText);
+      const reviewed = detectVagueTerms(validated, submittedText);
+      setAnalysisItems(reviewed);
+    } catch {
+      setApiError(
+        'Could not connect to /api/analyse. Make sure the server is running and try again.'
+      );
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -57,9 +99,10 @@ export function App() {
             onRequestChange={handleRequestChange}
             onSubmit={handleSubmit}
             validationError={validationError}
-            statusMessage={statusMessage}
+            apiError={apiError}
+            isLoading={isLoading}
           />
-          <PlaceholderSections />
+          <PlaceholderSections analysisItems={analysisItems} isLoading={isLoading} />
         </div>
       </main>
     </div>

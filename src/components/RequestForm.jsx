@@ -5,9 +5,11 @@ export function RequestForm({
   onRequestChange,
   onSubmit,
   validationError,
-  statusMessage,
+  apiError,
+  isLoading,
 }) {
   const { count, max, isNearLimit, isAtLimit } = getCharacterCountInfo(requestText);
+  const activeError = validationError || apiError;
 
   const counterStatusLabel = isAtLimit
     ? 'Character limit reached'
@@ -21,7 +23,7 @@ export function RequestForm({
         Client project request input
       </h2>
 
-      <form onSubmit={onSubmit} noValidate>
+      <form onSubmit={onSubmit} noValidate aria-busy={isLoading ? 'true' : 'false'}>
         <div className="field-header">
           <label htmlFor="client-request" className="field-label">
             Client request
@@ -47,29 +49,35 @@ export function RequestForm({
           placeholder="Paste the client's email, message, or project notes here..."
           aria-describedby="request-notice request-counter"
           aria-invalid={validationError ? 'true' : 'false'}
+          readOnly={isLoading}
         />
 
         <p id="request-notice" className="privacy-notice">
           Do not paste sensitive personal data. Requests are not stored.
         </p>
 
-        {validationError && (
+        {activeError && (
           <p className="feedback-message feedback-message--error" role="alert">
             <span aria-hidden="true">! </span>
-            {validationError}
+            {activeError}
           </p>
         )}
 
-        {!validationError && statusMessage && (
+        {isLoading && (
           <p className="feedback-message feedback-message--info" role="status" aria-live="polite">
-            <span aria-hidden="true">i </span>
-            {statusMessage}
+            <span aria-hidden="true">… </span>
+            Analysing client request. Please wait while we check what is confirmed, unclear, and missing.
           </p>
         )}
 
         <div className="form-actions">
-          <button type="submit" className="primary-button">
-            Analyse request
+          <button
+            type="submit"
+            className="primary-button"
+            disabled={isLoading}
+            aria-busy={isLoading ? 'true' : 'false'}
+          >
+            {isLoading ? 'Analysing…' : 'Analyse request'}
           </button>
         </div>
       </form>
