@@ -7,10 +7,6 @@
  * These functions never call an AI model and never invent requirements.
  */
 
-import { ENGLISH_VAGUE_TERM_RULES } from './vagueTermsEnglish.js';
-import { HINGLISH_VAGUE_TERM_RULES } from './vagueTermsHinglish.js';
-import { DEVANAGARI_VAGUE_TERM_RULES } from './vagueTermsDevanagari.js';
-
 export const BRIEF_SECTIONS = [
   'Project overview',
   'Deliverables',
@@ -21,63 +17,6 @@ export const BRIEF_SECTIONS = [
   'Budget',
   'Definition of done',
 ];
-
-const ALL_VAGUE_RULES = [
-  ...ENGLISH_VAGUE_TERM_RULES,
-  ...HINGLISH_VAGUE_TERM_RULES,
-  ...DEVANAGARI_VAGUE_TERM_RULES,
-];
-
-function collectTermsForTopic(predicate) {
-  const set = new Set();
-  for (const rule of ALL_VAGUE_RULES) {
-    if (!predicate(rule.topic || '')) continue;
-    for (const term of rule.terms) {
-      set.add(term.normalize('NFC').trim().toLowerCase());
-    }
-  }
-  return set;
-}
-
-const STYLE_VAGUE_QUOTE_SET = collectTermsForTopic((topic) =>
-  topic.toLowerCase().includes('style')
-);
-const PERFORMANCE_VAGUE_QUOTE_SET = collectTermsForTopic((topic) =>
-  topic.toLowerCase().includes('timeline')
-);
-// Ensure speed/performance terms are always recognized even if quoted alone.
-for (const term of ['fast', 'quick', 'quickly', 'tez', 'tezi se', 'jaldi', 'तेज़', 'तेज', 'जल्दी']) {
-  PERFORMANCE_VAGUE_QUOTE_SET.add(term.normalize('NFC').toLowerCase());
-}
-
-const PERFORMANCE_TOPIC_REGEX =
-  /(timeline|deadline|schedule|launch|turnaround|speed|performance|fast|loading|response|latency|urgency)/i;
-const STYLE_TOPIC_REGEX =
-  /(style|design|tone|look|feel|brand|visual|reference|aesthetic|appearance|theme|vibe|quality|branding)/i;
-
-function normalizeQuoteKey(quote) {
-  return typeof quote === 'string'
-    ? quote.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ')
-    : '';
-}
-
-function isPerformanceOrSpeedQuote(quote) {
-  const key = normalizeQuoteKey(quote);
-  if (!key) return false;
-  if (PERFORMANCE_VAGUE_QUOTE_SET.has(key)) return true;
-  return /\b(fast|quick|quickly|tez|jaldi|fatafat|turant|asap|urgent|soon)\b|(?:तेज़|तेज|जल्दी|फटाफट|तुरंत)/iu.test(
-    key
-  );
-}
-
-function isStyleQuote(quote) {
-  const key = normalizeQuoteKey(quote);
-  if (!key) return false;
-  if (STYLE_VAGUE_QUOTE_SET.has(key)) return true;
-  return /\b(modern|mast|achha|achhi|acchi|accha|badhiya|clean|professional|attractive|creative|unique|premium)\b|(?:अच्छा|अच्छी|बढ़िया|मस्त|मॉडर्न|प्रोफेशनल|आकर्षक|सुंदर|शानदार|सिंपल)/iu.test(
-    key
-  );
-}
 
 export const QUESTION_PRIORITIES = {
   1: 'Scope and deliverables',
@@ -122,7 +61,7 @@ const SECTION_DEFAULT_QUESTIONS = {
   Style: {
     priority: 5,
     topic: 'Style',
-    text: 'Could you please share 2 or 3 style examples, brand guidelines, or references you like?',
+    text: 'Could you please share any style preferences, brand guidelines, or reference examples?',
   },
   'Definition of done': {
     priority: 6,
@@ -131,11 +70,184 @@ const SECTION_DEFAULT_QUESTIONS = {
   },
 };
 
+const PERFORMANCE_TOPIC_PATTERN =
+  /(performance|speed|loading|latency|load\s*time|page\s*speed|turnaround)/i;
+const STYLE_TOPIC_PATTERN =
+  /(style|design|tone|look|brand|visual|aesthetic|appearance|reference|theme|color|colour|vibe|\bui\b)/i;
+const GOALS_TOPIC_PATTERN = /(goal|goals|outcome|growth|kpi|metric|marketing\s*goal)/i;
+const USABILITY_TOPIC_PATTERN = /(usability|ease\s*of\s*use|\bux\b|user\s*experience)/i;
+const DECISION_TOPIC_PATTERN = /(decision\s*criteria|decision)/i;
+
+const PERFORMANCE_QUOTE_TERMS = [
+  'fast',
+  'faster',
+  'quick',
+  'quickly',
+  'tez',
+  'tezi',
+  'jaldi',
+  'jaldi se',
+  'jitna jaldi ho sake',
+  'fatafat',
+  'turant',
+  'speedy',
+  'rapid',
+  'high speed',
+  'तेज़',
+  'तेज',
+  'जल्दी',
+  'जल्दी से',
+  'जितना जल्दी हो सके',
+  'फटाफट',
+  'तुरंत',
+];
+
+const STYLE_QUOTE_TERMS = [
+  'modern',
+  'mast',
+  'achha',
+  'achhi',
+  'acchi',
+  'accha',
+  'acha',
+  'badhiya',
+  'badiya',
+  'clean',
+  'professional',
+  'attractive',
+  'nice',
+  'good',
+  'great',
+  'best',
+  'beautiful',
+  'pretty',
+  'cool',
+  'awesome',
+  'amazing',
+  'creative',
+  'unique',
+  'premium',
+  'sleek',
+  'minimal',
+  'minimalist',
+  'aesthetic',
+  'trendy',
+  'catchy',
+  'engaging',
+  'polished',
+  'stunning',
+  'elegant',
+  'classy',
+  'fancy',
+  'zabardast',
+  'shaandaar',
+  'shandaar',
+  'sundar',
+  'pyara',
+  'pyari',
+  'simple sa',
+  'simple si',
+  'high quality',
+  'high-quality',
+  'eye-catching',
+  'eye catching',
+  'top notch',
+  'top-notch',
+  'मॉडर्न',
+  'मस्त',
+  'अच्छा',
+  'अच्छी',
+  'अच्छे',
+  'बढ़िया',
+  'सुंदर',
+  'शानदार',
+  'ज़बरदस्त',
+  'जबरदस्त',
+  'प्रोफेशनल',
+  'आकर्षक',
+  'क्रिएटिव',
+  'यूनिक',
+  'प्रीमियम',
+  'सिंपल सा',
+  'सिंपल सी',
+];
+
+const GOALS_QUOTE_TERMS = [
+  'viral',
+  'trending',
+  'followers aur sales badha',
+  'sales badha do',
+  'followers badha do',
+  'badha do',
+  'वायरल',
+  'ट्रेंडिंग',
+  'फॉलोअर्स और सेल्स बढ़ा दो',
+  'सेल्स बढ़ा दो',
+  'फॉलोअर्स बढ़ा दो',
+  'बढ़ा दो',
+];
+
+const USABILITY_QUOTE_TERMS = ['user-friendly', 'user friendly'];
+
+const DECISION_QUOTE_TERMS = [
+  'tum dekh lo',
+  'aap dekh lo',
+  'khud dekh lo',
+  'apne hisab se',
+  'apne hisaab se',
+  'तुम देख लो',
+  'आप देख लो',
+  'खुद देख लो',
+  'अपने हिसाब से',
+];
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildQuoteTermMatcher(terms) {
+  const alternatives = terms
+    .map((term) => term.normalize('NFC').trim().split(/\s+/).map(escapeRegex).join('\\s+'))
+    .join('|');
+  return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])(?:${alternatives})(?![\\p{L}\\p{M}\\p{N}_])`, 'iu');
+}
+
+const PERFORMANCE_QUOTE_PATTERN = buildQuoteTermMatcher(PERFORMANCE_QUOTE_TERMS);
+const STYLE_QUOTE_PATTERN = buildQuoteTermMatcher(STYLE_QUOTE_TERMS);
+const GOALS_QUOTE_PATTERN = buildQuoteTermMatcher(GOALS_QUOTE_TERMS);
+const USABILITY_QUOTE_PATTERN = buildQuoteTermMatcher(USABILITY_QUOTE_TERMS);
+const DECISION_QUOTE_PATTERN = buildQuoteTermMatcher(DECISION_QUOTE_TERMS);
+
+function normalizeQuoteText(quote) {
+  return typeof quote === 'string' ? quote.normalize('NFC').trim() : '';
+}
+
+function isPerformanceItem(item) {
+  const topic = item?.topic || '';
+  const quote = normalizeQuoteText(item?.quote);
+  if (PERFORMANCE_TOPIC_PATTERN.test(topic)) {
+    return true;
+  }
+  return Boolean(quote && PERFORMANCE_QUOTE_PATTERN.test(quote));
+}
+
+function isStyleItem(item) {
+  const topic = item?.topic || '';
+  const quote = normalizeQuoteText(item?.quote);
+  if (quote && STYLE_QUOTE_PATTERN.test(quote)) {
+    return true;
+  }
+  if (/deliverable/i.test(topic)) {
+    return false;
+  }
+  return STYLE_TOPIC_PATTERN.test(topic);
+}
+
 // Maps an item's topic string to one of the 8 Draft brief sections.
 function mapTopicToBriefSection(topic = '') {
   const lower = topic.toLowerCase();
 
-  if (/(timeline|deadline|schedule|launch|turnaround|speed)/.test(lower)) {
+  if (/(timeline|deadline|schedule|launch|turnaround)/.test(lower)) {
     return 'Timeline';
   }
   if (/(budget|price|pricing|cost|rate|payment)/.test(lower)) {
@@ -144,13 +256,16 @@ function mapTopicToBriefSection(topic = '') {
   if (/(content|copy|supplier|footage|asset|material|text|photo|image)/.test(lower)) {
     return 'Content provided by';
   }
-  if (/(style|design|tone|look|brand|visual|reference|aesthetic)/.test(lower)) {
+  if (STYLE_TOPIC_PATTERN.test(lower) && !lower.includes('deliverable')) {
     return 'Style';
   }
   if (/(definition of done|handover|acceptance|hosting|deploy|revision|done)/.test(lower)) {
     return 'Definition of done';
   }
   if (/(feature|function|integration|login|form|payment gateway|usability)/.test(lower)) {
+    return 'Features';
+  }
+  if (/(performance|speed|loading|latency)/.test(lower)) {
     return 'Features';
   }
   if (/(deliverable|page|sitemap|output|format|screen|video|logo|article)/.test(lower)) {
@@ -193,12 +308,14 @@ function isDeliverableOrFeatureTopic(topic = '') {
   );
 }
 
-// Maps an unclear or missing item's topic (and quote when present) to priority 1..6.
-export function getQuestionPriority(topic = '', quote = null) {
-  const lower = String(topic || '').toLowerCase();
+// Maps an unclear or missing item (or topic string) to priority 1..6.
+function getQuestionPriority(itemOrTopic = '') {
+  const item =
+    typeof itemOrTopic === 'string' ? { topic: itemOrTopic, quote: null } : itemOrTopic || {};
+  const lower = (item.topic || '').toLowerCase();
 
-  // (2) Timeline & Performance / speed expectations
-  if (PERFORMANCE_TOPIC_REGEX.test(lower)) {
+  // (2) Timeline, delivery speed, and performance targets
+  if (/(timeline|deadline|schedule|launch|turnaround|speed|performance|loading)/.test(lower) || isPerformanceItem(item)) {
     return 2;
   }
   // (3) Content and who provides it
@@ -210,166 +327,127 @@ export function getQuestionPriority(topic = '', quote = null) {
     return 4;
   }
   // (5) Style and references
-  if (STYLE_TOPIC_REGEX.test(lower)) {
+  if (isStyleItem(item)) {
     return 5;
   }
   // (6) Definition of done (after style)
   if (/(definition of done|handover|acceptance|hosting|deploy|revision|done)/.test(lower)) {
     return 6;
   }
-  // Fallback using quoted vague word when topic is generic (e.g. "General")
-  if (isPerformanceOrSpeedQuote(quote)) {
-    return 2;
-  }
-  if (isStyleQuote(quote)) {
-    return 5;
-  }
   // (1) Scope, deliverables, pages, and features first
   return 1;
 }
 
-const SECTION_HINDI_DEFAULT_QUESTIONS = {
-  'Project overview': 'कृपया बताएं कि आप क्या बनवाना चाहते हैं और इसका मुख्य उद्देश्य क्या है?',
-  Deliverables: 'कृपया बताएं कि इस प्रोजेक्ट में कौन-कौन से सटीक पेज या डिलिवरेबल्स शामिल करने हैं?',
-  Features: 'कृपया बताएं कि इसमें कौन-कौन से मुख्य फ़ीचर्स या सुविधाएँ होनी चाहिए?',
-  Timeline: 'कृपया बताएं कि आप यह प्रोजेक्ट किस तारीख या समय-सीमा तक तैयार चाहते हैं?',
-  'Content provided by': 'कृपया बताएं कि टेक्स्ट, फ़ोटो या अन्य सामग्री कौन उपलब्ध कराएगा?',
-  Budget: 'कृपया इस प्रोजेक्ट के लिए अपना अनुमानित बजट बताएं?',
-  Style: 'क्या आप 2 या 3 स्टाइल उदाहरण, ब्रांड गाइडलाइंस या रेफरेंस शेयर कर सकते हैं जो आपको पसंद हों?',
-  'Definition of done': 'हम दोनों यह कैसे तय करेंगे कि प्रोजेक्ट पूरा हो गया है और हैंडओवर के लिए तैयार है?',
-};
+/**
+ * Classifies an item + priority into a topic-matched question kind so
+ * performance, style, timeline, budget, and scope questions never use the wrong template.
+ */
+export function getQuestionKind(item, priority = getQuestionPriority(item)) {
+  const topicLower = (item?.topic || '').toLowerCase();
+  const quote = normalizeQuoteText(item?.quote);
 
-// Formats a single polite question matching the item's topic and language ('english' | 'hindi').
-export function formatQuestionText(item = {}, priority = 1, language = 'english') {
-  const topicLower = String(item.topic || 'this detail').toLowerCase();
-  const quote = typeof item.quote === 'string' && item.quote.trim() ? item.quote.trim() : null;
-  const isHindi = language === 'hindi';
-
-  const isPerformanceItem =
-    priority === 2 ||
-    isPerformanceOrSpeedQuote(quote) ||
-    /(performance|speed|fast|loading|response|latency)/i.test(topicLower);
-
-  const isStyleItem =
-    !isPerformanceItem &&
-    (priority === 5 || isStyleQuote(quote) || STYLE_TOPIC_REGEX.test(topicLower));
-
-  if (quote) {
-    if (isPerformanceItem) {
-      if (isPerformanceOrSpeedQuote(quote) || /(performance|speed|fast|loading|response)/i.test(topicLower)) {
-        return isHindi
-          ? `आपने "${quote}" लिखा है — आपके अनुसार इसका क्या मतलब है (उदाहरण के लिए, पेज कितनी तेज़ी से लोड होने चाहिए या प्रोजेक्ट किस तारीख तक तैयार चाहिए)?`
-          : `You mentioned "${quote}" — what does "${quote}" mean for you here (for example, how fast should pages load or by what date should it be ready)?`;
-      }
-      return isHindi
-        ? `आपने "${quote}" लिखा है — कृपया बताएं कि आप किस सटीक तारीख या समय-सीमा तक डिलीवरी चाहते हैं?`
-        : `You mentioned "${quote}" — could you please share the exact deadline or target date you have in mind?`;
-    }
-
-    if (isStyleItem) {
-      return isHindi
-        ? `आपने "${quote}" लिखा है — क्या आप 2 या 3 उदाहरण या रेफरेंस शेयर कर सकते हैं जो आपको पसंद हों?`
-        : `You mentioned "${quote}" — could you please share 2 or 3 style examples or references you like?`;
-    }
-
-    if (priority === 3) {
-      return isHindi
-        ? `आपने "${quote}" लिखा है — कृपया स्पष्ट करें कि आप कौन-सी सामग्री या टेक्स्ट/फ़ोटो खुद उपलब्ध कराएंगे?`
-        : `You mentioned "${quote}" — could you please clarify what content or materials you will provide?`;
-    }
-
-    if (priority === 4) {
-      return isHindi
-        ? `आपने "${quote}" लिखा है — कृपया बताएं कि आपका अनुमानित बजट कितना है?`
-        : `You mentioned "${quote}" — could you please share the budget range you have in mind?`;
-    }
-
-    if (priority === 6) {
-      return isHindi
-        ? `आपने "${quote}" लिखा है — हम दोनों यह कैसे तय करेंगे कि प्रोजेक्ट पूरा हो गया है और हैंडओवर के लिए तैयार है?`
-        : `You mentioned "${quote}" — how will we both agree that the project is finished and ready for handover?`;
-    }
-
-    if (/(decision|criteria)/.test(topicLower)) {
-      return isHindi
-        ? `आपने "${quote}" लिखा है — क्या आप अपनी कोई खास पसंद या ज़रूरी शर्तें बता सकते हैं ताकि मुझे अंदाज़ा न लगाना पड़े?`
-        : `You mentioned "${quote}" — could you please share your specific preferences or must-haves so I do not have to guess?`;
-    }
-
-    if (/(goal|outcome)/.test(topicLower)) {
-      return isHindi
-        ? `आपने "${quote}" लिखा है — आपके हिसाब से कौन-से ठोस परिणाम या लक्ष्य मिलने पर यह काम सफल माना जाएगा?`
-        : `You mentioned "${quote}" — what specific outcome or target numbers would make this successful for you?`;
-    }
-
-    if (/(usability)/.test(topicLower)) {
-      return isHindi
-        ? `आपने "${quote}" लिखा है — यूज़र्स के लिए सबसे ज़रूरी आसान काम या फ्लो कौन-से होने चाहिए?`
-        : `You mentioned "${quote}" — which key user actions or ease-of-use expectations matter most to you?`;
-    }
-
-    return isHindi
-      ? `आपने "${quote}" लिखा है — कृपया इसके लिए सटीक आवश्यकताएँ और सीमाएँ स्पष्ट कर दें?`
-      : `You mentioned "${quote}" for ${topicLower} — could you please share the exact scope or concrete requirements you expect?`;
+  if (isPerformanceItem(item)) {
+    return 'performance';
   }
-
-  // Missing detail with no quoted phrase
-  if (isPerformanceItem) {
-    if (/(performance|speed|loading|response|latency)/i.test(topicLower)) {
-      return isHindi
-        ? 'आपको किस तरह की परफॉर्मेंस या स्पीड चाहिए (उदाहरण के लिए, पेज कितनी तेज़ी से लोड होने चाहिए)?'
-        : 'What performance expectations do you have (for example, how fast should pages load or respond)?';
-    }
-    return isHindi
-      ? SECTION_HINDI_DEFAULT_QUESTIONS.Timeline
-      : SECTION_DEFAULT_QUESTIONS.Timeline.text;
+  if (isStyleItem(item) || priority === 5) {
+    return 'style';
   }
-
-  if (isStyleItem) {
-    return isHindi
-      ? SECTION_HINDI_DEFAULT_QUESTIONS.Style
-      : SECTION_DEFAULT_QUESTIONS.Style.text;
+  if (priority === 2) {
+    return 'timeline';
   }
-
   if (priority === 3) {
-    return isHindi
-      ? SECTION_HINDI_DEFAULT_QUESTIONS['Content provided by']
-      : SECTION_DEFAULT_QUESTIONS['Content provided by'].text;
+    return 'content';
   }
   if (priority === 4) {
-    return isHindi
-      ? SECTION_HINDI_DEFAULT_QUESTIONS.Budget
-      : SECTION_DEFAULT_QUESTIONS.Budget.text;
+    return 'budget';
   }
   if (priority === 6) {
-    return isHindi
-      ? SECTION_HINDI_DEFAULT_QUESTIONS['Definition of done']
-      : SECTION_DEFAULT_QUESTIONS['Definition of done'].text;
+    return 'definition_of_done';
+  }
+  if (GOALS_TOPIC_PATTERN.test(topicLower) || (quote && GOALS_QUOTE_PATTERN.test(quote))) {
+    return 'goals';
+  }
+  if (USABILITY_TOPIC_PATTERN.test(topicLower) || (quote && USABILITY_QUOTE_PATTERN.test(quote))) {
+    return 'usability';
+  }
+  if (DECISION_TOPIC_PATTERN.test(topicLower) || (quote && DECISION_QUOTE_PATTERN.test(quote))) {
+    return 'decision_criteria';
   }
   if (/(page|sitemap)/.test(topicLower)) {
-    return isHindi
-      ? 'कृपया बताएं कि इसमें कौन-कौन से पेज या सेक्शन शामिल करने हैं?'
-      : 'Could you please let me know which pages or sections need to be included?';
+    return 'pages';
   }
   if (/(feature|function)/.test(topicLower)) {
-    return isHindi
-      ? SECTION_HINDI_DEFAULT_QUESTIONS.Features
-      : SECTION_DEFAULT_QUESTIONS.Features.text;
+    return 'features';
   }
-  if (/(overview)/.test(topicLower)) {
-    return isHindi
-      ? SECTION_HINDI_DEFAULT_QUESTIONS['Project overview']
-      : SECTION_DEFAULT_QUESTIONS['Project overview'].text;
+  if (/deliverable/.test(topicLower)) {
+    return 'deliverables';
   }
-  if (/(deliverable)/.test(topicLower)) {
-    return isHindi
-      ? SECTION_HINDI_DEFAULT_QUESTIONS.Deliverables
-      : SECTION_DEFAULT_QUESTIONS.Deliverables.text;
+  if (/project overview/.test(topicLower)) {
+    return 'project_overview';
+  }
+  return 'scope';
+}
+
+// Formats a single polite, simple-English question matching the item's topic.
+function formatQuestionText(item, priority) {
+  const topicLower = (item.topic || 'this detail').toLowerCase();
+  const kind = getQuestionKind(item, priority);
+
+  if (item.quote) {
+    switch (kind) {
+      case 'performance':
+        return `You mentioned "${item.quote}" — what does "${item.quote}" mean for you (for example, how fast should pages load or by what date should it be ready)?`;
+      case 'style':
+        return `You mentioned "${item.quote}" — could you please share 2 or 3 examples or references of the style you like?`;
+      case 'timeline':
+        return `You mentioned "${item.quote}" — could you please share the exact deadline or target date you have in mind?`;
+      case 'content':
+        return `You mentioned "${item.quote}" — could you please clarify what content or materials you will provide?`;
+      case 'budget':
+        return `You mentioned "${item.quote}" — could you please share the budget range you have in mind?`;
+      case 'definition_of_done':
+        return `You mentioned "${item.quote}" — how will we both agree that the project is finished and ready for handover?`;
+      case 'goals':
+        return `You mentioned "${item.quote}" — what specific measurable target or outcome are you aiming for?`;
+      case 'usability':
+        return `You mentioned "${item.quote}" — what specific user flows or ease-of-use expectations matter most?`;
+      case 'decision_criteria':
+        return `You mentioned "${item.quote}" — could you please share a few preferences or examples so we do not guess the direction?`;
+      default:
+        return `You mentioned "${item.quote}" for ${topicLower} — could you please clarify what specific deliverables or features you expect?`;
+    }
   }
 
-  return isHindi
-    ? `कृपया "${item.topic || 'इस विषय'}" से जुड़ी आवश्यकताएँ स्पष्ट कर दें?`
-    : `Could you please clarify the requirements for ${topicLower}?`;
+  switch (kind) {
+    case 'performance':
+      return 'What performance or speed target do you expect (for example, how fast should pages load or by what date should it be ready)?';
+    case 'style':
+      return SECTION_DEFAULT_QUESTIONS.Style.text;
+    case 'timeline':
+      return SECTION_DEFAULT_QUESTIONS.Timeline.text;
+    case 'content':
+      return SECTION_DEFAULT_QUESTIONS['Content provided by'].text;
+    case 'budget':
+      return SECTION_DEFAULT_QUESTIONS.Budget.text;
+    case 'definition_of_done':
+      return SECTION_DEFAULT_QUESTIONS['Definition of done'].text;
+    case 'goals':
+      return 'What specific measurable goal or target result are you aiming for?';
+    case 'usability':
+      return 'What specific usability or user-flow requirements should the project meet?';
+    case 'decision_criteria':
+      return 'Could you please share any preferences or guidelines to help make design and technical decisions?';
+    case 'pages':
+      return 'Could you please let me know which pages or sections need to be included?';
+    case 'features':
+      return SECTION_DEFAULT_QUESTIONS.Features.text;
+    case 'deliverables':
+      return SECTION_DEFAULT_QUESTIONS.Deliverables.text;
+    case 'project_overview':
+      return SECTION_DEFAULT_QUESTIONS['Project overview'].text;
+    default:
+      return `Could you please clarify the requirements for ${topicLower}?`;
+  }
 }
 
 /**
@@ -445,17 +523,26 @@ export function buildClientQuestions(items) {
       return;
     }
 
-    const priority = getQuestionPriority(item.topic, item.quote);
-    const briefSection = mapTopicToBriefSection(item.topic);
+    const priority = getQuestionPriority(item);
+    const kind = getQuestionKind(item, priority);
+    let briefSection = mapTopicToBriefSection(item.topic);
+    if (kind === 'style') {
+      briefSection = 'Style';
+    } else if (kind === 'performance' && !/(feature|function)/i.test(item.topic || '')) {
+      briefSection = 'Timeline';
+    }
     coveredSections.add(briefSection);
 
+    const text = formatQuestionText(item, priority);
     questions.push({
       id: `q-${item.id || index + 1}`,
       priority,
       priorityLabel: QUESTION_PRIORITIES[priority],
       topic: item.topic,
-      quote: item.quote ?? null,
-      text: formatQuestionText(item, priority),
+      quote: item.quote || null,
+      questionKind: kind,
+      defaultText: text,
+      text,
       order: index,
     });
   });
@@ -471,12 +558,15 @@ export function buildClientQuestions(items) {
     }
 
     const template = SECTION_DEFAULT_QUESTIONS[sectionName];
+    const kind = getQuestionKind({ topic: template.topic, quote: null }, template.priority);
     questions.push({
       id: `q-section-${sectionName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
       priority: template.priority,
       priorityLabel: QUESTION_PRIORITIES[template.priority],
       topic: template.topic,
       quote: null,
+      questionKind: kind,
+      defaultText: template.text,
       text: template.text,
       order: extraOrder,
     });

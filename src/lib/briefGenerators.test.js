@@ -204,3 +204,47 @@ test('buildClientQuestions returns empty array when all brief sections are confi
 
   assert.deepEqual(buildClientQuestions(items), []);
 });
+
+test('buildClientQuestions matches topic for performance words (fast, tez, jaldi, quickly) without asking about deliverables or features', () => {
+  const items = [
+    { id: '1', category: 'confirmed', topic: 'Deliverable', summary: 'Website.', quote: 'website', note: 'Ok' },
+    { id: '2', category: 'unclear', topic: 'Performance', summary: 'Fast load requested.', quote: 'fast', note: 'Vague' },
+    { id: '3', category: 'unclear', topic: 'Speed', summary: 'Tez speed requested.', quote: 'tez', note: 'Vague' },
+    { id: '4', category: 'unclear', topic: 'Timeline', summary: 'Jaldi delivery requested.', quote: 'jaldi', note: 'Vague' },
+    { id: '5', category: 'unclear', topic: 'General', summary: 'Quick turnaround.', quote: 'quickly', note: 'Vague' },
+    { id: '6', category: 'missing', topic: 'Performance', summary: 'No speed target.', quote: null, note: 'Missing' },
+  ];
+
+  const questions = buildClientQuestions(items);
+  const perfQuestions = questions.filter((q) =>
+    ['Performance', 'Speed', 'Timeline', 'General'].includes(q.topic)
+  );
+
+  assert.equal(perfQuestions.length, 5);
+  for (const q of perfQuestions) {
+    assert.match(q.text, /how fast should pages load or by what date should it be ready/i);
+    assert.equal(/deliverables or features/i.test(q.text), false);
+  }
+});
+
+test('buildClientQuestions asks for 2 or 3 examples for style words (modern, mast, achha) without asking about deliverables or features', () => {
+  const items = [
+    { id: '1', category: 'confirmed', topic: 'Deliverable', summary: 'Poster.', quote: 'poster', note: 'Ok' },
+    { id: '2', category: 'unclear', topic: 'Style', summary: 'Modern look.', quote: 'modern', note: 'Vague' },
+    { id: '3', category: 'unclear', topic: 'Look and feel', summary: 'Mast look.', quote: 'mast', note: 'Vague' },
+    { id: '4', category: 'unclear', topic: 'General', summary: 'Achha design.', quote: 'achha', note: 'Vague' },
+    { id: '5', category: 'unclear', topic: 'Style', summary: 'मॉडर्न स्टाइल।', quote: 'मॉडर्न', note: 'Vague' },
+  ];
+
+  const questions = buildClientQuestions(items);
+  const styleQuestions = questions.filter((q) =>
+    ['Style', 'Look and feel', 'General'].includes(q.topic)
+  );
+
+  assert.equal(styleQuestions.length, 4);
+  for (const q of styleQuestions) {
+    assert.equal(q.priority, 5);
+    assert.match(q.text, /2 or 3 examples/i);
+    assert.equal(/deliverables or features/i.test(q.text), false);
+  }
+});

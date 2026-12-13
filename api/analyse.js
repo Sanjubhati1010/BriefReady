@@ -19,7 +19,7 @@ You MUST return ONLY valid JSON matching this exact schema (no markdown fences, 
       "id": "1",
       "category": "confirmed" | "unclear" | "missing",
       "topic": "short label, e.g. Deliverable, Style, Timeline, Pages, Features, Content supplier, Budget, Definition of done",
-      "summary": "one short sentence",
+      "summary": "one short neutral phrase or sentence without third-person 'The client wants...'",
       "quote": "EXACT words copied from the request, or null for missing",
       "note": "why it is unclear or why it matters"
     }

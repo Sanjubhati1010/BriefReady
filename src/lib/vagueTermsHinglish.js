@@ -30,7 +30,7 @@ export const HINGLISH_VAGUE_TERM_RULES = [
     reason: 'leaves the choice completely open without requirements',
   },
   {
-    terms: ['jitna jaldi ho sake', 'jaldi se', 'tezi se'],
+    terms: ['jitna jaldi ho sake', 'jaldi se'],
     topic: 'Timeline',
     reason: 'no specific deadline or target delivery date',
   },
@@ -65,9 +65,9 @@ export const HINGLISH_VAGUE_TERM_RULES = [
     reason: 'subjective praise word with no measurable design criteria',
   },
   {
-    terms: ['jaldi', 'fatafat', 'turant', 'tez'],
+    terms: ['jaldi', 'fatafat', 'turant', 'tez', 'tezi'],
     topic: 'Timeline',
-    reason: 'no measurable deadline or target delivery date',
+    reason: 'no measurable deadline or speed target',
   },
   {
     terms: ['thoda', 'thodi', 'zyada', 'wagaira', 'wagerah', 'vagera', 'vagerah'],

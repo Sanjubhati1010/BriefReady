@@ -508,3 +508,11 @@ test('22. detectVagueTerms never flags the same word twice across repeated words
   assert.equal(nfdMatches[0].term, 'ज\u093C्यादा');
   assert.equal(nfdDevanagari.slice(nfdMatches[0].start, nfdMatches[0].end), 'ज\u093C्यादा');
 });
+
+test('23. detectVagueTerms flags Hinglish tez without breaking partial matches', () => {
+  const matches = detectVagueTerms('Website tez honi chahiye.');
+  assert.deepEqual(
+    matches.map((m) => m.term),
+    ['tez']
+  );
+});

@@ -104,9 +104,11 @@ export function CreateMessageSection({
   const confirmationMailto = useMemo(
     () =>
       buildMailtoLink(
-        language === 'hinglish'
-          ? 'Scope confirmation — please reply OK'
-          : 'Scope confirmation — please reply OK to confirm',
+        language === 'hindi'
+          ? 'स्कोप कन्फर्मेशन — कृपया OK लिखकर जवाब दें'
+          : language === 'hinglish'
+            ? 'Scope confirmation — confirm karne ke liye OK reply karein'
+            : 'Scope confirmation — please reply OK to confirm',
         confirmationText
       ),
     [confirmationText, language]
@@ -214,9 +216,22 @@ export function CreateMessageSection({
 
         <fieldset className="toggle-group">
           <legend className="toggle-legend">
-            Language{detectedLanguage === 'hinglish' ? ' (Hinglish detected)' : ''}
+            Language
+            {detectedLanguage === 'hindi'
+              ? ' (Hindi detected)'
+              : detectedLanguage === 'hinglish'
+                ? ' (Hinglish detected)'
+                : ''}
           </legend>
           <div className="toggle-buttons">
+            <button
+              type="button"
+              className={`toggle-button${language === 'hindi' ? ' toggle-button--active' : ''}`}
+              aria-pressed={language === 'hindi'}
+              onClick={() => setLanguage('hindi')}
+            >
+              Hindi
+            </button>
             <button
               type="button"
               className={`toggle-button${language === 'hinglish' ? ' toggle-button--active' : ''}`}
@@ -231,7 +246,7 @@ export function CreateMessageSection({
               aria-pressed={language === 'english'}
               onClick={() => setLanguage('english')}
             >
-              Switch to English
+              {detectedLanguage === 'english' ? 'English' : 'Switch to English'}
             </button>
           </div>
         </fieldset>
