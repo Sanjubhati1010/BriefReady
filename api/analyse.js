@@ -1,10 +1,14 @@
-import { callModel, DEFAULT_TIMEOUT_MS, LlmServiceError } from './llm.js';
+import { callModel, LlmServiceError } from './llm.js';
 
 export const MAX_REQUEST_CHARS = 4000;
-export const TOTAL_ANALYSIS_BUDGET_MS = 58_000;
+export const MIN_REQUEST_CHARS = 10;
+export const TOTAL_ANALYSIS_BUDGET_MS = 56_000;
+export const RETRY_DELAYS_MS = [2_000, 5_000];
+const PER_ATTEMPT_TIMEOUT_MS = 25_000;
 const MIN_RETRY_TIMEOUT_MS = 1_000;
 const ALLOWED_CATEGORIES = new Set(['confirmed', 'unclear', 'missing']);
 const MAX_BODY_BYTES = 64 * 1024;
+const HAS_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
 export const SYSTEM_PROMPT = `You are BriefReady, an analyst that converts a freelancer's client project request into structured scope-review items.
 
@@ -24,10 +28,10 @@ You MUST return ONLY valid JSON matching this exact schema (no markdown fences, 
 
 Follow every rule strictly:
 1. Work for any kind of freelance request: web, app, graphic design, writing, video, marketing, and similar services.
-2. The request may be in English, Hindi (Devanagari or Romanized), or mixed Hinglish. Keep every "quote" in the original language and script as written.
-3. If the request states WHAT is to be made (for example: website, app, poster, video, article/articles, logo, design, campaign), you MUST include it as a "confirmed" item with "topic": "Deliverable" whose "quote" is the exact phrase stating what is to be made (for example: "Build a modern website", "Ek mast sa gym ka poster bana do", or "Tech pe 3 articles likh do"). Missing scope details like page count, features, or dimensions belong in separate "missing" items (such as "Pages" or "Features"), NOT under "Deliverable".
+2. The request may be in English, Roman-script Hinglish, or Devanagari Hindi (or mixed). Keep every "quote" in the exact original script (never transliterate Devanagari into Roman script or translate quotes into English), copied character-for-character from the request.
+3. If the request states WHAT is to be made (for example: website, app, poster, video, article/articles, logo, design, campaign), you MUST include it as a "confirmed" item with "topic": "Deliverable" whose "quote" is the exact phrase stating what is to be made (for example: "Build a modern website", "Ek mast sa gym ka poster bana do", "Tech pe 3 articles likh do", or "एक मस्त सा पोस्टर बना दो"). Missing scope details like page count, features, or dimensions belong in separate "missing" items (such as "Pages" or "Features"), NOT under "Deliverable".
 4. Use "confirmed" ONLY if the request clearly and explicitly states the detail.
-5. Use "unclear" if a vague word or ambiguous statement is present (for example: modern, fast, simple, ASAP, jaldi, mast, achha, viral). Vague words inside a confirmed Deliverable phrase (for example "modern" inside "Build a modern website" or "mast" inside "Ek mast sa gym ka poster bana do") MUST be flagged separately as "unclear" items (for example "topic": "Style", "quote": "modern"). The same quoted phrase or words from it may be used by more than one item.
+5. Use "unclear" if a vague word or ambiguous statement is present (for example: modern, fast, simple, ASAP, jaldi, mast, achha, viral, अच्छा, बढ़िया, जल्दी, मस्त, सिंपल, मॉडर्न). Vague words inside a confirmed Deliverable phrase (for example "modern" inside "Build a modern website" or "मस्त" inside "मस्त सा पोस्टर") MUST be flagged separately as "unclear" items (for example "topic": "Style", "quote": "modern" or "quote": "मस्त"). The same quoted phrase or words from it may be used by more than one item.
 6. Use "missing" for important project details not mentioned at all, and set "quote" to null.
 7. NEVER assume, extrapolate, or invent requirements that are not in the request.
 8. For "confirmed" and "unclear" items, "quote" MUST be copied character-for-character from the client request.
@@ -216,6 +220,20 @@ export function validateInputBody(body) {
     return { status: 400, error: 'Client request text cannot be empty.' };
   }
 
+  if (!HAS_LETTER_OR_DIGIT.test(body.text)) {
+    return {
+      status: 400,
+      error: 'Please include words or numbers describing the project (not only emojis or symbols).',
+    };
+  }
+
+  if (body.text.trim().length < MIN_REQUEST_CHARS) {
+    return {
+      status: 400,
+      error: `Please enter at least ${MIN_REQUEST_CHARS} characters so there is enough detail to analyse.`,
+    };
+  }
+
   if (body.text.length > MAX_REQUEST_CHARS) {
     return {
       status: 400,
@@ -226,54 +244,130 @@ export function validateInputBody(body) {
   return null;
 }
 
+function defaultWait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetryableFailure(error) {
+  if (error instanceof InvalidModelResponseError) {
+    return true;
+  }
+  if (error instanceof LlmServiceError) {
+    if (error.code === 'LLM_NOT_CONFIGURED') {
+      return false;
+    }
+    return error.status === 504 || error.status === 503 || error.status === 429;
+  }
+  return false;
+}
+
 export async function runModelWithJsonRetry(
   systemPrompt,
   userPrompt,
   retryPrompt,
   modelCaller = callModel,
-  totalBudgetMs = TOTAL_ANALYSIS_BUDGET_MS
+  totalBudgetMs = TOTAL_ANALYSIS_BUDGET_MS,
+  options = {}
 ) {
   const startedAt = Date.now();
-  const initialTimeoutMs = Math.min(DEFAULT_TIMEOUT_MS, totalBudgetMs);
-  const firstRaw = await modelCaller(systemPrompt, userPrompt, {
-    timeoutMs: initialTimeoutMs,
-  });
+  const waitFn = typeof options.waitFn === 'function' ? options.waitFn : defaultWait;
+  const retryDelays = Array.isArray(options.retryDelaysMs)
+    ? options.retryDelaysMs
+    : RETRY_DELAYS_MS;
+  const perAttemptTimeoutMs =
+    typeof options.perAttemptTimeoutMs === 'number' && options.perAttemptTimeoutMs > 0
+      ? options.perAttemptTimeoutMs
+      : PER_ATTEMPT_TIMEOUT_MS;
+  const fallbackModel = (
+    options.fallbackModel !== undefined
+      ? String(options.fallbackModel || '')
+      : process.env.LLM_FALLBACK_MODEL || ''
+  ).trim();
+  const primaryModel = (process.env.LLM_MODEL || '').trim();
 
-  try {
-    return parseAndValidateAnalysis(firstRaw);
-  } catch (firstError) {
-    if (!(firstError instanceof InvalidModelResponseError)) {
-      throw firstError;
-    }
+  let lastError = null;
+  const maxPrimaryAttempts = 1 + retryDelays.length;
 
+  for (let attempt = 0; attempt < maxPrimaryAttempts; attempt += 1) {
     const elapsedMs = Date.now() - startedAt;
     const remainingMs = totalBudgetMs - elapsedMs;
     if (remainingMs <= MIN_RETRY_TIMEOUT_MS) {
-      throw new LlmServiceError(
-        'The AI service returned invalid JSON and no time remained to retry within the 60-second limit. Please try again.',
-        504,
-        'LLM_RETRY_BUDGET_EXHAUSTED'
-      );
+      break;
     }
 
-    const retryRaw = await modelCaller(systemPrompt, retryPrompt, {
-      timeoutMs: Math.min(DEFAULT_TIMEOUT_MS, remainingMs),
-    });
-    return parseAndValidateAnalysis(retryRaw);
+    const promptToSend =
+      attempt > 0 && lastError instanceof InvalidModelResponseError
+        ? retryPrompt
+        : userPrompt;
+
+    try {
+      const raw = await modelCaller(systemPrompt, promptToSend, {
+        timeoutMs: Math.min(perAttemptTimeoutMs, remainingMs),
+      });
+      return parseAndValidateAnalysis(raw);
+    } catch (error) {
+      lastError = error;
+
+      const isLastPrimaryAttempt = attempt >= maxPrimaryAttempts - 1;
+      if (isLastPrimaryAttempt || !isRetryableFailure(error)) {
+        break;
+      }
+
+      const delayMs = retryDelays[attempt] ?? 0;
+      const afterErrorRemainingMs = totalBudgetMs - (Date.now() - startedAt);
+      if (afterErrorRemainingMs <= delayMs + MIN_RETRY_TIMEOUT_MS) {
+        break;
+      }
+
+      if (delayMs > 0) {
+        await waitFn(delayMs);
+      }
+    }
   }
+
+  // Try ONE fallback model if configured and distinct from primary model.
+  if (
+    fallbackModel &&
+    fallbackModel !== primaryModel &&
+    !(lastError instanceof LlmServiceError && lastError.code === 'LLM_NOT_CONFIGURED')
+  ) {
+    const remainingForFallback = totalBudgetMs - (Date.now() - startedAt);
+    if (remainingForFallback > MIN_RETRY_TIMEOUT_MS) {
+      console.error('[analyse] Primary model failed; trying fallback model', {
+        fallbackModel,
+      });
+      const fallbackRaw = await modelCaller(systemPrompt, userPrompt, {
+        timeoutMs: Math.min(perAttemptTimeoutMs, remainingForFallback),
+        model: fallbackModel,
+      });
+      return parseAndValidateAnalysis(fallbackRaw);
+    }
+  }
+
+  if (lastError) {
+    throw lastError;
+  }
+
+  throw new LlmServiceError(
+    'The AI service timed out before completing the request. Please try again.',
+    504,
+    'LLM_RETRY_BUDGET_EXHAUSTED'
+  );
 }
 
 export async function analyseClientRequest(
   text,
   modelCaller = callModel,
-  totalBudgetMs = TOTAL_ANALYSIS_BUDGET_MS
+  totalBudgetMs = TOTAL_ANALYSIS_BUDGET_MS,
+  options = {}
 ) {
   return runModelWithJsonRetry(
     SYSTEM_PROMPT,
     buildUserPrompt(text),
     buildRetryPrompt(text),
     modelCaller,
-    totalBudgetMs
+    totalBudgetMs,
+    options
   );
 }
 

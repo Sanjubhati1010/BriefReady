@@ -3,6 +3,7 @@ import { ClientReplyForm } from './ClientReplyForm.jsx';
 import { DraftBriefSection } from './DraftBriefSection.jsx';
 import { DeliverablesChecklistSection } from './DeliverablesChecklistSection.jsx';
 import { QuestionsSection } from './QuestionsSection.jsx';
+import { CreateMessageSection } from './CreateMessageSection.jsx';
 import { ExportSection } from './ExportSection.jsx';
 
 export function PlaceholderSections({
@@ -15,6 +16,7 @@ export function PlaceholderSections({
   replyText,
   onReplyChange,
   onMergeSubmit,
+  onRetryMerge,
   replyValidationError,
   mergeApiError,
   mergeStatusMessage,
@@ -28,6 +30,7 @@ export function PlaceholderSections({
   onRemoveChecklistItem,
   clientQuestions,
   onChangeQuestionText,
+  onSharedOrExported,
   isLoading,
   errorMessage,
 }) {
@@ -51,6 +54,7 @@ export function PlaceholderSections({
           replyText={replyText}
           onReplyChange={onReplyChange}
           onSubmit={onMergeSubmit}
+          onRetry={onRetryMerge}
           validationError={replyValidationError}
           apiError={mergeApiError}
           statusMessage={mergeStatusMessage}
@@ -62,6 +66,7 @@ export function PlaceholderSections({
       <DraftBriefSection
         briefText={draftBriefText}
         onChange={onDraftBriefChange}
+        onCopied={onSharedOrExported}
         isLoading={isLoading || isMerging}
         hasResults={hasResults}
         errorMessage={errorMessage}
@@ -81,20 +86,32 @@ export function PlaceholderSections({
       <QuestionsSection
         questions={clientQuestions}
         onQuestionChange={onChangeQuestionText}
+        onCopied={onSharedOrExported}
         isLoading={isLoading || isMerging}
         hasResults={hasResults}
         errorMessage={errorMessage}
       />
 
       {hasResults && !isLoading && !isMerging && (
-        <ExportSection
-          draftBriefText={draftBriefText}
-          checklistItems={checklistItems}
-          clientQuestions={clientQuestions}
-          originalRequest={analysedText}
+        <CreateMessageSection
+          items={analysisItems}
+          questions={clientQuestions}
+          originalText={analysedText}
           clientReply={mergedReplyText}
+          onAction={onSharedOrExported}
         />
       )}
+
+      <ExportSection
+        draftBriefText={draftBriefText}
+        checklistItems={checklistItems}
+        clientQuestions={clientQuestions}
+        originalRequest={analysedText}
+        clientReply={mergedReplyText}
+        hasResults={hasResults}
+        isBusy={isLoading || isMerging}
+        onExported={onSharedOrExported}
+      />
     </div>
   );
 }

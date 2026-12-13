@@ -4,6 +4,7 @@ import { copyTextToClipboard } from '../lib/requestUtils.js';
 export function DraftBriefSection({
   briefText,
   onChange,
+  onCopied,
   isLoading,
   hasResults,
   errorMessage,
@@ -24,6 +25,7 @@ export function DraftBriefSection({
       if (ok) {
         setCopied(true);
         setCopyError('');
+        onCopied?.();
       } else {
         setCopyError('Could not copy automatically. Please select and copy manually.');
       }
@@ -67,6 +69,10 @@ export function DraftBriefSection({
           </div>
         )}
       </div>
+
+      <p className="section-helper">
+        Shows an editable summary built strictly from Confirmed details (unresolved parts stay &ldquo;To be confirmed&rdquo;). Edit any wording, then copy or export below.
+      </p>
 
       {isLoading && (
         <div className="placeholder-box" role="status" aria-live="polite">

@@ -158,7 +158,9 @@ function extractMessageText(data, provider) {
  */
 export async function callModel(systemPrompt, userPrompt, options = {}) {
   const apiKey = process.env.LLM_API_KEY?.trim();
-  const model = process.env.LLM_MODEL?.trim();
+  const model = (typeof options.model === 'string' && options.model.trim())
+    ? options.model.trim()
+    : process.env.LLM_MODEL?.trim();
 
   if (!apiKey || !model) {
     console.error('[llm] Missing server configuration for LLM_API_KEY or LLM_MODEL.');

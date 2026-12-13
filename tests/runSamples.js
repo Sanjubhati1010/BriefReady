@@ -79,6 +79,23 @@ async function evaluateSample(sample) {
   };
 }
 
+async function evaluateSampleWithBackoff(sample) {
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await evaluateSample(sample);
+    } catch (error) {
+      const retryable = error?.status === 429 || error?.status === 503;
+      if (!retryable || attempt === maxAttempts) {
+        throw error;
+      }
+      const waitMs = attempt * 6000;
+      process.stdout.write(`(HTTP ${error.status}, retrying in ${waitMs / 1000}s)... `);
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+}
+
 async function main() {
   if (!process.env.LLM_API_KEY || !process.env.LLM_MODEL) {
     console.error(
@@ -93,10 +110,15 @@ async function main() {
   console.log(`Running ${samples.length} sample requests with model "${process.env.LLM_MODEL}"...\n`);
 
   const rows = [];
-  for (const sample of samples) {
+  for (let i = 0; i < samples.length; i += 1) {
+    const sample = samples[i];
+    if (i > 0) {
+      // Pace requests slightly to stay within free-tier RPM limits
+      await new Promise((resolve) => setTimeout(resolve, 4200));
+    }
     process.stdout.write(`- Analysing ${sample.id}... `);
     try {
-      const result = await evaluateSample(sample);
+      const result = await evaluateSampleWithBackoff(sample);
       rows.push(result);
       console.log(
         `done (C:${result.confirmedCount} / U:${result.unclearCount} / M:${result.missingCount}, corrected:${result.correctedCount})`

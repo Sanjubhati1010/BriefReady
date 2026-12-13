@@ -1,99 +1,100 @@
+import { ENGLISH_VAGUE_TERM_RULES } from './vagueTermsEnglish.js';
+import { HINGLISH_VAGUE_TERM_RULES } from './vagueTermsHinglish.js';
+import { DEVANAGARI_VAGUE_TERM_RULES } from './vagueTermsDevanagari.js';
+
 const VALID_CATEGORIES = new Set(['confirmed', 'unclear', 'missing']);
 const UNVERIFIED_QUOTE_NOTE = 'Quote could not be verified in the original text';
 
-// Ordered with multi-word phrases before single words so e.g. "simple si"
-// matches as a single phrase rather than double-matching "simple".
-const VAGUE_TERM_RULES = [
-  {
-    terms: ['tum dekh lo', 'apne hisab se', 'apne hisaab se'],
-    topic: 'Decision criteria',
-    reason: 'delegates creative or technical decisions without clear criteria',
-  },
-  {
-    terms: ['followers aur sales badha', 'badha do'],
-    topic: 'Goals',
-    reason: 'vague growth outcome with no measurable target, channel plan, or deliverables',
-  },
-  {
-    terms: ['zyada nahi', 'zyada nhi'],
-    topic: 'Scope',
-    reason: 'no measurable upper limit on work or budget',
-  },
-  {
-    terms: ['simple si'],
-    topic: 'Style & Scope',
-    reason: 'subjective Hinglish phrase with no concrete scope or reference',
-  },
-  {
-    terms: ['user-friendly', 'user friendly'],
-    topic: 'Usability',
-    reason: 'broad usability goal with no measurable acceptance criteria',
-  },
-  {
-    terms: [
-      'modern',
-      'nice',
-      'good',
-      'beautiful',
-      'professional',
-      'clean',
-      'attractive',
-      'mast',
-      'achha',
-      'achhi',
-      'acchi',
-      'accha',
-      'acha',
-      'badhiya',
-      'badiya',
-    ],
-    topic: 'Style',
-    reason: 'no measurable meaning; needs concrete examples or guidelines',
-  },
-  {
-    terms: ['fast', 'quickly', 'asap', 'urgent', 'jaldi'],
-    topic: 'Timeline',
-    reason: 'no measurable deadline or target delivery date',
-  },
-  {
-    terms: ['simple', 'thoda', 'zyada'],
-    topic: 'Scope',
-    reason: 'vague scope qualifier with no defined boundaries',
-  },
-  {
-    terms: ['type', 'sa', 'si'],
-    topic: 'Style',
-    reason: 'vague style softener or qualifier with no concrete reference',
-  },
-  {
-    terms: ['viral'],
-    topic: 'Goals',
-    reason: 'unmeasurable outcome buzzword',
-  },
-];
+// Flatten all language rules and sort multi-word / longer phrases before shorter words
+// so phrases like "simple si" or "सिंपल सा" always take precedence over single words.
+const FLATTENED_VAGUE_TERMS = [
+  ...ENGLISH_VAGUE_TERM_RULES,
+  ...HINGLISH_VAGUE_TERM_RULES,
+  ...DEVANAGARI_VAGUE_TERM_RULES,
+]
+  .flatMap((rule) =>
+    rule.terms.map((rawTerm) => {
+      const term = rawTerm.normalize('NFC').trim();
+      const wordCount = term.split(/\s+/).filter(Boolean).length;
+      return {
+        term,
+        wordCount,
+        length: term.length,
+        topic: rule.topic,
+        reason: rule.reason,
+      };
+    })
+  )
+  .sort((a, b) => b.wordCount - a.wordCount || b.length - a.length);
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * Builds a Unicode-aware word boundary pattern that includes `\p{M}` (combining marks
+ * such as Devanagari matras, nukta, virama, and anusvara) so words are never split mid-syllable.
+ */
 function buildWordPattern(term, flags = 'iu') {
-  const parts = term.trim().split(/\s+/).map(escapeRegExp);
+  const parts = term.normalize('NFC').trim().split(/\s+/).map(escapeRegExp);
   return new RegExp(
-    `(?<![\\p{L}\\p{N}_])${parts.join('\\s+')}(?![\\p{L}\\p{N}_])`,
+    `(?<![\\p{L}\\p{M}\\p{N}_])${parts.join('\\s+')}(?![\\p{L}\\p{M}\\p{N}_])`,
     flags
   );
 }
 
 /**
+ * Normalizes `text` to Unicode NFC while maintaining a mapping from each NFC UTF-16
+ * index back to its original `[start, end)` span in `text`.
+ */
+function normalizeWithIndexMap(text) {
+  const normalizedFast = text.normalize('NFC');
+  if (normalizedFast === text) {
+    return {
+      normalized: text,
+      mapSpan: (start, end) => ({ start, end }),
+    };
+  }
+
+  let normalized = '';
+  const origStarts = [];
+  const origEnds = [];
+  const clusterRegex = /.\p{M}*/gu;
+  let match;
+
+  while ((match = clusterRegex.exec(text)) !== null) {
+    const chunk = match[0];
+    const origStart = match.index;
+    const origEnd = origStart + chunk.length;
+    const normChunk = chunk.normalize('NFC');
+
+    for (let i = 0; i < normChunk.length; i += 1) {
+      origStarts.push(origStart);
+      origEnds.push(origEnd);
+    }
+    normalized += normChunk;
+  }
+
+  return {
+    normalized,
+    mapSpan: (start, end) => ({
+      start: origStarts[start] ?? 0,
+      end: origEnds[end - 1] ?? text.length,
+    }),
+  };
+}
+
+/**
  * Finds the start/end index range of `quote` inside `originalText`
- * (case-insensitive, ignoring extra whitespace), or null if not found.
+ * (Unicode NFC-normalized, case-insensitive, ignoring extra whitespace),
+ * returning exact indices in `originalText` or null if not found.
  */
 export function findQuoteRangeInText(originalText, quote) {
   if (typeof originalText !== 'string' || typeof quote !== 'string') {
     return null;
   }
 
-  const trimmed = quote.trim();
+  const trimmed = quote.normalize('NFC').trim();
   if (!trimmed) {
     return null;
   }
@@ -103,21 +104,19 @@ export function findQuoteRangeInText(originalText, quote) {
     return null;
   }
 
+  const { normalized, mapSpan } = normalizeWithIndexMap(originalText);
   const pattern = new RegExp(tokens.map(escapeRegExp).join('\\s+'), 'iu');
-  const match = pattern.exec(originalText);
+  const match = pattern.exec(normalized);
   if (!match) {
     return null;
   }
 
-  return {
-    start: match.index,
-    end: match.index + match[0].length,
-  };
+  return mapSpan(match.index, match.index + match[0].length);
 }
 
 /**
- * Splits `text` into non-overlapping segments for safe React rendering
- * (no dangerouslySetInnerHTML), preserving both vague-word highlights
+ * Splits `text` into non-overlapping segments for safe React text rendering
+ * (never injecting raw HTML), preserving both vague-word highlights
  * and the currently clicked review quote highlight.
  */
 export function buildHighlightedSegments(text, vagueMatches = [], activeRange = null) {
@@ -214,8 +213,8 @@ export function summarizeMergeChanges(previousItems = [], nextItems = []) {
 }
 
 /**
- * Finds `quote` inside `originalText` ignoring case and extra whitespace,
- * returning the exact matched substring from `originalText` or null.
+ * Finds `quote` inside `originalText` ignoring case, NFC/NFD differences, and
+ * extra whitespace, returning the exact matched substring from `originalText` or null.
  */
 function findMatchingQuoteInText(originalText, quote) {
   const range = findQuoteRangeInText(originalText, quote);
@@ -225,9 +224,9 @@ function findMatchingQuoteInText(originalText, quote) {
 /**
  * Reliability Layer 1:
  * Verifies every quoted phrase against `originalText` (case-insensitive,
- * ignoring extra whitespace). Unverified quotes are removed and confirmed
- * items with fake quotes are downgraded to "unclear". Missing items always
- * have quote = null.
+ * Unicode NFC-normalized, ignoring extra whitespace). Unverified quotes are
+ * removed and confirmed items with fake quotes are downgraded to "unclear".
+ * Missing items always have quote = null.
  *
  * Returns `{ items, correctedCount }`.
  */
@@ -327,39 +326,46 @@ export function validateItems(originalText, items) {
 
 /**
  * Reliability Layer 2:
- * Scans `originalText` for vague English, Hindi, and Hinglish terms.
- * Returns each match with `{ term, start, end, topic, reason }`.
+ * Scans `originalText` for vague English, Roman-script Hinglish, and Devanagari Hindi terms.
+ * Avoids partial-word false matches (including Devanagari matras) and never flags the
+ * same word twice. Returns each match with `{ term, start, end, topic, reason }`.
  */
 export function detectVagueTerms(originalText) {
   if (typeof originalText !== 'string' || !originalText.trim()) {
     return [];
   }
 
+  const { normalized, mapSpan } = normalizeWithIndexMap(originalText);
   const matches = [];
   const occupiedRanges = [];
+  const seenNormalizedTerms = new Set();
 
   const overlapsOccupied = (start, end) =>
     occupiedRanges.some((range) => start < range.end && end > range.start);
 
-  for (const rule of VAGUE_TERM_RULES) {
-    for (const term of rule.terms) {
-      const regex = buildWordPattern(term, 'giu');
-      let match;
-      while ((match = regex.exec(originalText)) !== null) {
-        const start = match.index;
-        const end = start + match[0].length;
-        if (overlapsOccupied(start, end)) {
-          continue;
-        }
-        occupiedRanges.push({ start, end });
-        matches.push({
-          term: match[0],
-          start,
-          end,
-          topic: rule.topic,
-          reason: rule.reason,
-        });
+  for (const entry of FLATTENED_VAGUE_TERMS) {
+    const canonical = entry.term.toLowerCase().replace(/\s+/g, ' ');
+    if (seenNormalizedTerms.has(canonical)) {
+      continue;
+    }
+
+    const regex = buildWordPattern(entry.term, 'giu');
+    let match;
+    while ((match = regex.exec(normalized)) !== null) {
+      const mapped = mapSpan(match.index, match.index + match[0].length);
+      if (overlapsOccupied(mapped.start, mapped.end)) {
+        continue;
       }
+      occupiedRanges.push({ start: mapped.start, end: mapped.end });
+      seenNormalizedTerms.add(canonical);
+      matches.push({
+        term: originalText.slice(mapped.start, mapped.end),
+        start: mapped.start,
+        end: mapped.end,
+        topic: entry.topic,
+        reason: entry.reason,
+      });
+      break;
     }
   }
 
@@ -387,12 +393,12 @@ export function mergeVagueTerms(items, originalText) {
       return item;
     }
 
-    const trimmedQuote = (item.quote || '').trim();
+    const trimmedQuote = (item.quote || '').normalize('NFC').trim();
     const exactQuoteVague = detectedMatches.find(
-      (m) => m.term.trim().toLowerCase() === trimmedQuote.toLowerCase()
+      (m) => m.term.normalize('NFC').trim().toLowerCase() === trimmedQuote.toLowerCase()
     );
     const summaryVague = detectedMatches.find((m) =>
-      buildWordPattern(m.term, 'iu').test(item.summary)
+      buildWordPattern(m.term, 'iu').test((item.summary || '').normalize('NFC'))
     );
 
     const match = exactQuoteVague || summaryVague;
@@ -413,7 +419,11 @@ export function mergeVagueTerms(items, originalText) {
   let extraIndex = 1;
 
   for (const match of detectedMatches) {
-    const normalizedTerm = match.term.trim().toLowerCase().replace(/\s+/g, ' ');
+    const normalizedTerm = match.term
+      .normalize('NFC')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ');
     if (seenTerms.has(normalizedTerm)) {
       continue;
     }
@@ -422,8 +432,8 @@ export function mergeVagueTerms(items, originalText) {
     const alreadyCovered = updatedItems.some(
       (item) =>
         item.category === 'unclear' &&
-        ((item.quote && pattern.test(item.quote)) ||
-          (item.summary && pattern.test(item.summary)))
+        ((item.quote && pattern.test(item.quote.normalize('NFC'))) ||
+          (item.summary && pattern.test(item.summary.normalize('NFC'))))
     );
 
     if (alreadyCovered) {

@@ -11,6 +11,7 @@ function apiDevMiddleware() {
     configureServer(server) {
       const shellHasApiKey = Boolean(process.env.LLM_API_KEY);
       const shellHasModel = Boolean(process.env.LLM_MODEL);
+      const shellHasFallback = Boolean(process.env.LLM_FALLBACK_MODEL);
 
       const syncServerEnv = () => {
         const env = loadEnv(server.config.mode, process.cwd(), '');
@@ -19,6 +20,9 @@ function apiDevMiddleware() {
         }
         if (!shellHasModel && env.LLM_MODEL !== undefined) {
           process.env.LLM_MODEL = env.LLM_MODEL;
+        }
+        if (!shellHasFallback && env.LLM_FALLBACK_MODEL !== undefined) {
+          process.env.LLM_FALLBACK_MODEL = env.LLM_FALLBACK_MODEL;
         }
       };
 

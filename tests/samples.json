@@ -64,5 +64,41 @@
     "discipline": "Video editing",
     "language": "English",
     "text": "Please edit a 60-second product launch video from our raw iPhone clips with captions and background music."
+  },
+  {
+    "id": "devanagari-coaching-website",
+    "discipline": "Web development",
+    "language": "Devanagari Hindi",
+    "text": "मुझे अपने कोचिंग सेंटर के लिए एक मॉडर्न और तेज़ वेबसाइट चाहिए जो अच्छी दिखे।"
+  },
+  {
+    "id": "devanagari-gym-poster",
+    "discipline": "Graphic design",
+    "language": "Devanagari Hindi",
+    "text": "जिम के लिए एक मस्त सा पोस्टर बना दो।"
+  },
+  {
+    "id": "devanagari-tech-articles",
+    "discipline": "Writing",
+    "language": "Devanagari Hindi",
+    "text": "टेक्नोलॉजी पर 3 आसान आर्टिकल लिख दो।"
+  },
+  {
+    "id": "devanagari-viral-video",
+    "discipline": "Video editing",
+    "language": "Devanagari Hindi",
+    "text": "जल्दी से वायरल टाइप वीडियो एडिट कर दो।"
+  },
+  {
+    "id": "devanagari-app-design",
+    "discipline": "UI/UX design",
+    "language": "Devanagari Hindi",
+    "text": "एक मोबाइल ऐप का सिंपल सा डिज़ाइन चाहिए, ज़्यादा स्क्रीन नहीं हैं।"
+  },
+  {
+    "id": "devanagari-instagram-marketing",
+    "discipline": "Marketing",
+    "language": "Devanagari Hindi",
+    "text": "इंस्टाग्राम पर हमारे फॉलोअर्स और सेल्स बढ़ा दो।"
   }
 ]

@@ -5,6 +5,7 @@ import { copyTextToClipboard } from '../lib/requestUtils.js';
 export function QuestionsSection({
   questions,
   onQuestionChange,
+  onCopied,
   isLoading,
   hasResults,
   errorMessage,
@@ -27,6 +28,7 @@ export function QuestionsSection({
       if (ok) {
         setCopied(true);
         setCopyError('');
+        onCopied?.();
       } else {
         setCopyError('Could not copy automatically. Please copy manually.');
       }
@@ -70,6 +72,10 @@ export function QuestionsSection({
           </div>
         )}
       </div>
+
+      <p className="section-helper">
+        Shows polite, prioritised follow-up questions for every Unclear or Missing detail. Edit any question, then copy or use <strong>Create message</strong> below.
+      </p>
 
       {isLoading && (
         <div className="placeholder-box" role="status" aria-live="polite">

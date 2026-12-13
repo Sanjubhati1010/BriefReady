@@ -400,7 +400,7 @@ test('18. detectVagueTerms flags zyada, followers aur sales badha, badha do, typ
 
   assert.deepEqual(
     detectVagueTerms('Jaldi se viral type edit kar de.').map((m) => m.term),
-    ['Jaldi', 'viral', 'type']
+    ['Jaldi se', 'viral', 'type']
   );
 
   assert.deepEqual(
@@ -426,4 +426,85 @@ test('19. mergeVagueTerms adds followers aur sales badha and zyada as unclear it
   const unclear = merged.filter((item) => item.category === 'unclear');
   assert.equal(unclear.length, 1);
   assert.equal(unclear[0].quote, 'followers aur sales badha');
+});
+
+test('20. validateItems and findQuoteRangeInText handle Devanagari NFC/NFD normalization and fake Devanagari quotes', () => {
+  // NFD decomposed nukta in ज़ (ज + ़) vs NFC precomposed ज़
+  const nfdText = 'मुझे अपने बिजनेस के लिए ज\u093C्यादा स्क्रीन वाली वेबसाइट नहीं चाहिए।';
+  const nfcQuote = 'ज़्यादा स्क्रीन वाली वेबसाइट';
+
+  const range = findQuoteRangeInText(nfdText, nfcQuote);
+  assert.ok(range);
+  assert.equal(nfdText.slice(range.start, range.end), 'ज\u093C्यादा स्क्रीन वाली वेबसाइट');
+
+  const validated = validateItems(nfdText, [
+    {
+      id: '1',
+      category: 'confirmed',
+      topic: 'Deliverable',
+      summary: 'Business website needed.',
+      quote: nfcQuote,
+      note: 'Explicitly stated.',
+    },
+    {
+      id: '2',
+      category: 'confirmed',
+      topic: 'Budget',
+      summary: 'Budget is 50000.',
+      quote: 'पचास हजार बजट',
+      note: 'Not in request.',
+    },
+  ]);
+
+  assert.equal(validated.correctedCount, 1);
+  assert.equal(validated.items[0].category, 'confirmed');
+  assert.equal(validated.items[0].quote, 'ज\u093C्यादा स्क्रीन वाली वेबसाइट');
+  assert.equal(validated.items[1].category, 'unclear');
+  assert.equal(validated.items[1].quote, null);
+});
+
+test('21. detectVagueTerms flags Devanagari vague phrases with exact spans and avoids partial-word false matches', () => {
+  const devanagariText =
+    'मुझे मॉडर्न, अच्छा और बढ़िया लोगो जल्दी चाहिए, थोड़ा सिंपल सा हो, ज़्यादा खर्च न हो, तुम देख लो अपने हिसाब से।';
+  const matches = detectVagueTerms(devanagariText);
+
+  assert.deepEqual(
+    matches.map((m) => m.term),
+    [
+      'मॉडर्न',
+      'अच्छा',
+      'बढ़िया',
+      'जल्दी',
+      'थोड़ा',
+      'सिंपल सा',
+      'ज़्यादा',
+      'तुम देख लो',
+      'अपने हिसाब से',
+    ]
+  );
+
+  for (const m of matches) {
+    assert.equal(devanagariText.slice(m.start, m.end), m.term);
+    assert.ok(m.reason.length > 0);
+  }
+
+  // Ensure Devanagari combining marks / matras prevent matching inside longer words (e.g. सिंपल inside सिंपली, सा inside ऐसा)
+  const unrelatedText = 'मेरी वेबसाइट पर ऐसा लॉगिन और सिंपली पेज चाहिए।';
+  assert.deepEqual(detectVagueTerms(unrelatedText), []);
+});
+
+test('22. detectVagueTerms never flags the same word twice across repeated words or NFD/NFC variants', () => {
+  const repeated = 'Build a modern site with modern colors and मॉडर्न और मॉडर्न लोगो।';
+  const matches = detectVagueTerms(repeated);
+  assert.deepEqual(
+    matches.map((m) => m.term),
+    ['modern', 'मॉडर्न']
+  );
+
+  // NFD decomposed ज़्यादा should map back to the exact NFD slice in the input
+  const nfdDevanagari = 'ज\u093C्यादा स्क्रीन नहीं हैं।';
+  const nfdMatches = detectVagueTerms(nfdDevanagari);
+  assert.equal(nfdMatches.length, 1);
+  assert.equal(nfdMatches[0].term, 'ज\u093C्यादा');
+  assert.equal(nfdDevanagari.slice(nfdMatches[0].start, nfdMatches[0].end), 'ज\u093C्यादा');
 });

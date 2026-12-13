@@ -41,6 +41,10 @@ export function DeliverablesChecklistSection({
         )}
       </div>
 
+      <p className="section-helper">
+        Lists confirmed deliverables and unresolved items marked &ldquo;To be confirmed&rdquo;. Tick completed items, edit text, or add deliverables before sharing.
+      </p>
+
       {isLoading && (
         <div className="placeholder-box" role="status" aria-live="polite">
           <p className="placeholder-empty">Preparing deliverables checklist…</p>

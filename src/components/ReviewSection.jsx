@@ -106,25 +106,30 @@ export function ReviewSection({
         </span>
       </div>
 
-      <div className="status-legend" aria-label="Review status categories">
+      <p className="section-helper">
+        Shows what is clear, vague, or missing in the request. Click any quoted point to highlight it in the original text, then edit the brief or send questions below.
+      </p>
+
+      <dl className="status-guide" aria-label="Explanation of review labels">
         {REQUEST_STATUSES.map((status) => (
-          <span
-            key={status.key}
-            className={`status-tag status-tag--${status.key}`}
-            title={status.description}
-          >
-            <span className="status-symbol" aria-hidden="true">
-              {status.symbol}
-            </span>
-            <span>{status.label}</span>
-          </span>
+          <div key={status.key} className="status-guide-item">
+            <dt className={`status-tag status-tag--${status.key}`}>
+              <span className="status-symbol" aria-hidden="true">
+                {status.symbol}
+              </span>
+              <span>{status.label}</span>
+            </dt>
+            <dd className="status-guide-desc">{status.description}</dd>
+          </div>
         ))}
-      </div>
+      </dl>
 
       {isLoading && (
         <div className="placeholder-box loading-banner" role="status" aria-live="polite">
           <span className="spinner" aria-hidden="true" />
-          <p className="placeholder-empty">Analysing your request…</p>
+          <p className="placeholder-empty">
+            Analysing your request… (automatic timeout after 60s)
+          </p>
         </div>
       )}
 

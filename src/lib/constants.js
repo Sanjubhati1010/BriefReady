@@ -1,6 +1,23 @@
 export const MIN_REQUEST_CHARS = 10;
 export const MAX_REQUEST_CHARS = 4000;
-export const EXAMPLE_REQUEST = 'Ek mast sa gym ka poster bana do.';
+export const EXAMPLE_REQUESTS = [
+  {
+    id: 'english-web',
+    label: 'English web',
+    text: 'Need a 6-page website for our dental clinic with an appointment booking form. Launch target is May 15, budget around $1,200.',
+  },
+  {
+    id: 'hinglish-poster',
+    label: 'Hinglish poster',
+    text: 'Ek mast sa gym ka poster bana do.',
+  },
+  {
+    id: 'writing',
+    label: 'Writing',
+    text: 'Tech pe 3 articles likh do.',
+  },
+];
+export const EXAMPLE_REQUEST = EXAMPLE_REQUESTS[1].text;
 
 export const REQUEST_STATUSES = [
   {

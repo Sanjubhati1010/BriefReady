@@ -39,8 +39,8 @@ html {
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    sans-serif;
+  font-family: 'Noto Sans Devanagari', system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color: var(--text-primary);
   background-color: var(--bg-page);
@@ -120,6 +120,124 @@ body {
   border-radius: 0.625rem;
   padding: 1.25rem;
   min-width: 0;
+}
+
+.step-guide {
+  padding: 0.875rem 1rem;
+}
+
+.step-guide-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.625rem;
+}
+
+.step-guide-item {
+  min-width: 0;
+}
+
+.step-guide-link {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  text-decoration: none;
+  color: var(--text-primary);
+  background-color: var(--bg-page);
+  border: 1.5px solid var(--border-default);
+  border-radius: 0.5rem;
+}
+
+.step-guide-link:hover {
+  background-color: var(--bg-muted);
+}
+
+.step-guide-item--current .step-guide-link {
+  background-color: var(--info-bg);
+  border: 2px solid var(--accent-primary);
+}
+
+.step-guide-item--done .step-guide-link {
+  background-color: var(--confirmed-bg);
+  border-color: var(--confirmed-border);
+}
+
+.step-guide-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  border-radius: 999px;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1.5px solid var(--border-strong);
+}
+
+.step-guide-item--current .step-guide-badge {
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  border-color: var(--accent-primary);
+}
+
+.step-guide-item--done .step-guide-badge {
+  background-color: var(--confirmed-border);
+  color: #ffffff;
+  border-color: var(--confirmed-border);
+}
+
+.step-guide-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.step-guide-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+.step-guide-state {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.step-guide-item--current .step-guide-state {
+  color: var(--info-text);
+}
+
+.step-guide-item--done .step-guide-state {
+  color: var(--confirmed-text);
+}
+
+@media (min-width: 600px) {
+  .step-guide-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .step-guide-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .field-header {
@@ -208,6 +326,37 @@ body {
   color: var(--confirmed-text);
   background-color: var(--confirmed-bg);
   border: 1px solid var(--confirmed-border);
+}
+
+.feedback-with-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+}
+
+.retry-button {
+  flex-shrink: 0;
+}
+
+.example-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.example-picker-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.example-button {
+  min-height: 44px;
+  padding: 0.5rem 0.875rem;
+  font-size: 0.875rem;
 }
 
 .loading-banner {
@@ -326,6 +475,48 @@ body {
   background-color: var(--bg-muted);
   border: 1px solid var(--border-default);
   border-radius: 999px;
+}
+
+.section-helper {
+  margin: 0 0 0.875rem;
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+}
+
+.status-guide {
+  margin: 0 0 0.875rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+}
+
+.status-guide-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  background-color: var(--bg-page);
+  border: 1px solid var(--border-default);
+  border-radius: 0.4375rem;
+  min-width: 0;
+}
+
+.status-guide-desc {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+@media (min-width: 768px) {
+  .status-guide {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .status-guide-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .status-legend {
@@ -682,8 +873,8 @@ body {
 }
 
 .secondary-button {
-  min-height: 38px;
-  padding: 0.4375rem 0.875rem;
+  min-height: 44px;
+  padding: 0.5rem 0.9375rem;
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
@@ -789,8 +980,8 @@ body {
 }
 
 .checklist-checkbox {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.375rem;
+  height: 1.375rem;
   flex-shrink: 0;
   accent-color: var(--accent-primary);
   cursor: pointer;
@@ -816,8 +1007,8 @@ body {
 
 .icon-remove-button {
   flex-shrink: 0;
-  min-height: 36px;
-  padding: 0.25rem 0.625rem;
+  min-height: 44px;
+  padding: 0.375rem 0.75rem;
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -898,6 +1089,133 @@ body {
   gap: 0.625rem;
 }
 
+.message-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem;
+  margin-bottom: 0.875rem;
+}
+
+.toggle-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.toggle-legend {
+  padding: 0;
+  margin-bottom: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.toggle-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.toggle-button {
+  min-height: 44px;
+  padding: 0.5rem 0.875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  background-color: var(--bg-page);
+  border: 1.5px solid var(--border-default);
+  border-radius: 0.4375rem;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.toggle-button:hover {
+  background-color: var(--bg-muted);
+}
+
+.toggle-button--active {
+  color: #ffffff;
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.toggle-button--active:hover {
+  background-color: var(--accent-primary-hover);
+}
+
+.toggle-button:focus-visible,
+.link-button:focus-visible,
+.message-textarea:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.message-textarea {
+  width: 100%;
+  min-height: 11rem;
+  padding: 0.625rem 0.75rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 0.4375rem;
+  resize: vertical;
+}
+
+.message-actions {
+  margin-top: 0.375rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.scope-confirmation-block {
+  margin-top: 1.25rem;
+  padding-top: 1.125rem;
+  border-top: 1.5px solid var(--border-default);
+}
+
+.scope-confirmation-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.site-footer {
+  margin-top: 1.25rem;
+}
+
+.about-card {
+  background-color: var(--bg-muted);
+}
+
+.about-title {
+  margin: 0 0 0.375rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.about-text,
+.about-privacy {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
 @media (max-width: 600px) {
   .site-header {
     padding: 1.5rem 0 1rem;
@@ -912,9 +1230,17 @@ body {
   }
 
   .primary-button,
-  .form-actions .secondary-button,
-  .export-actions .secondary-button {
+  .export-actions .secondary-button,
+  .message-actions .secondary-button {
     width: 100%;
+    min-height: 44px;
+  }
+
+  .example-picker {
+    width: 100%;
+  }
+
+  .example-button {
     min-height: 44px;
   }
 
@@ -943,7 +1269,8 @@ body {
   .vague-highlight,
   .selected-quote-highlight,
   .review-item,
-  .review-item-button {
+  .review-item-button,
+  .toggle-button {
     transition: none;
   }
 }

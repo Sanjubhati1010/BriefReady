@@ -1,16 +1,20 @@
+import { EXAMPLE_REQUESTS } from '../lib/constants.js';
 import { getCharacterCountInfo } from '../lib/requestUtils.js';
 
 export function RequestForm({
   requestText,
   onRequestChange,
-  onUseExample,
+  onSelectExample,
   onSubmit,
+  onRetry,
   validationError,
   apiError,
   isLoading,
+  isMerging,
 }) {
   const { count, max, isNearLimit, isAtLimit } = getCharacterCountInfo(requestText);
   const activeError = validationError || apiError;
+  const isBusy = isLoading || isMerging;
 
   const counterStatusLabel = isAtLimit
     ? 'Character limit reached'
@@ -19,10 +23,17 @@ export function RequestForm({
       : '';
 
   return (
-    <section className="card request-section" aria-labelledby="request-heading">
-      <h2 id="request-heading" className="visually-hidden">
-        Client project request input
+    <section
+      id="request-section"
+      className="card request-section"
+      aria-labelledby="request-heading"
+    >
+      <h2 id="request-heading" className="section-title">
+        1. Paste the client request
       </h2>
+      <p className="section-helper">
+        Paste an email, WhatsApp message, or project notes below, then click <strong>Analyse request</strong>.
+      </p>
 
       <form onSubmit={onSubmit} noValidate aria-busy={isLoading ? 'true' : 'false'}>
         <div className="field-header">
@@ -50,7 +61,6 @@ export function RequestForm({
           placeholder="Paste the client's email, message, or project notes here..."
           aria-describedby="request-notice request-counter"
           aria-invalid={validationError ? 'true' : 'false'}
-          readOnly={isLoading}
         />
 
         <p id="request-notice" className="privacy-notice">
@@ -58,10 +68,22 @@ export function RequestForm({
         </p>
 
         {activeError && (
-          <p className="feedback-message feedback-message--error" role="alert">
-            <span aria-hidden="true">! </span>
-            {activeError}
-          </p>
+          <div className="feedback-message feedback-message--error feedback-with-action" role="alert">
+            <span>
+              <span aria-hidden="true">! </span>
+              {activeError}
+            </span>
+            {apiError && typeof onRetry === 'function' && (
+              <button
+                type="button"
+                className="secondary-button retry-button"
+                onClick={onRetry}
+                disabled={isBusy}
+              >
+                Try again
+              </button>
+            )}
+          </div>
         )}
 
         {isLoading && (
@@ -71,7 +93,9 @@ export function RequestForm({
             aria-live="polite"
           >
             <span className="spinner" aria-hidden="true" />
-            <span>Analysing your request…</span>
+            <span>
+              Analysing your request… Retries automatically if busy (times out after 60s).
+            </span>
           </p>
         )}
 
@@ -79,7 +103,7 @@ export function RequestForm({
           <button
             type="submit"
             className="primary-button button-with-spinner"
-            disabled={isLoading}
+            disabled={isBusy}
             aria-busy={isLoading ? 'true' : 'false'}
           >
             {isLoading ? (
@@ -92,14 +116,20 @@ export function RequestForm({
             )}
           </button>
 
-          <button
-            type="button"
-            className="secondary-button example-button"
-            onClick={onUseExample}
-            disabled={isLoading}
-          >
-            Try an example
-          </button>
+          <div className="example-picker" role="group" aria-label="Try an example">
+            <span className="example-picker-label">Try an example:</span>
+            {EXAMPLE_REQUESTS.map((example) => (
+              <button
+                key={example.id}
+                type="button"
+                className="secondary-button example-button"
+                onClick={() => onSelectExample(example.text)}
+                disabled={isMerging}
+              >
+                {example.label}
+              </button>
+            ))}
+          </div>
         </div>
       </form>
     </section>

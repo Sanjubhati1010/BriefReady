@@ -8,9 +8,14 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test src/lib/*.test.js tests/*.test.js",
-    "test:samples": "node --env-file-if-exists=.env tests/runSamples.js"
+    "test:samples": "node --env-file-if-exists=.env tests/runSamples.js",
+    "test:e2e": "node --env-file-if-exists=.env tests/e2e.js"
   },
   "dependencies": {
+    "@fontsource/noto-sans-devanagari": "5.3.2",
+    "docx": "9.16.2",
+    "html2canvas": "1.4.1",
+    "jspdf": "4.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

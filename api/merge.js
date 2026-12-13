@@ -24,7 +24,7 @@ You MUST return ONLY valid JSON matching this exact schema (no markdown fences, 
 }
 
 Follow every rule strictly:
-1. Work for any kind of freelance request and support English, Hindi, or mixed Hinglish; keep every "quote" in the original language and script as written.
+1. Work for any kind of freelance request and support English, Roman-script Hinglish, or Devanagari Hindi (or mixed). Keep every "quote" in the exact original script (never transliterate Devanagari into Roman script or translate quotes into English), copied character-for-character.
 2. NEVER assume, extrapolate, or invent requirements not stated in the original request or the client's reply.
 3. Keep existing "confirmed" items confirmed unless the client's reply explicitly changes or overrides them.
 4. Move an "unclear" or "missing" item to "confirmed" ONLY if the client's reply clearly and specifically answers it. When moving an item to "confirmed", update "summary", copy the exact answering phrase from the client's reply into "quote" character-for-character, and note what was clarified.
@@ -67,6 +67,13 @@ export function validateMergeBody(body) {
 
   if (typeof body.replyText !== 'string' || !body.replyText.trim()) {
     return { status: 400, error: 'Field "replyText" is required and cannot be empty.' };
+  }
+
+  if (!/[\p{L}\p{N}]/u.test(body.replyText)) {
+    return {
+      status: 400,
+      error: 'Please paste a reply with words or numbers (not only emojis or symbols).',
+    };
   }
 
   if (body.replyText.length > MAX_REQUEST_CHARS) {
@@ -112,14 +119,16 @@ function buildMergeRetryPrompt(originalText, items, replyText) {
 export async function mergeClientReply(
   { originalText, items, replyText },
   modelCaller = callModel,
-  totalBudgetMs = TOTAL_ANALYSIS_BUDGET_MS
+  totalBudgetMs = TOTAL_ANALYSIS_BUDGET_MS,
+  options = {}
 ) {
   return runModelWithJsonRetry(
     MERGE_SYSTEM_PROMPT,
     buildMergeUserPrompt(originalText, items, replyText),
     buildMergeRetryPrompt(originalText, items, replyText),
     modelCaller,
-    totalBudgetMs
+    totalBudgetMs,
+    options
   );
 }
 

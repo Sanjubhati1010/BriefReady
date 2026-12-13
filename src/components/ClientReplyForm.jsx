@@ -4,6 +4,7 @@ export function ClientReplyForm({
   replyText,
   onReplyChange,
   onSubmit,
+  onRetry,
   validationError,
   apiError,
   statusMessage,
@@ -28,6 +29,10 @@ export function ClientReplyForm({
         </span>
       </div>
 
+      <p className="section-helper">
+        Got answers from your client? Paste their reply below and click <strong>Update brief</strong> to move answered points into Confirmed.
+      </p>
+
       <form onSubmit={onSubmit} noValidate aria-busy={isMerging ? 'true' : 'false'}>
         <label htmlFor="client-reply" className="helper-label reply-label">
           Paste the client&apos;s reply
@@ -42,21 +47,38 @@ export function ClientReplyForm({
           value={replyText}
           onChange={(event) => onReplyChange(event.target.value)}
           placeholder="Paste the client's answers to your questions (e.g. target date, pages, budget, reference links)..."
-          readOnly={isBusy}
           aria-invalid={validationError ? 'true' : 'false'}
         />
 
         {activeError && (
-          <p className="feedback-message feedback-message--error" role="alert">
-            <span aria-hidden="true">! </span>
-            {activeError}
-          </p>
+          <div className="feedback-message feedback-message--error feedback-with-action" role="alert">
+            <span>
+              <span aria-hidden="true">! </span>
+              {activeError}
+            </span>
+            {apiError && typeof onRetry === 'function' && (
+              <button
+                type="button"
+                className="secondary-button retry-button"
+                onClick={onRetry}
+                disabled={isBusy}
+              >
+                Try again
+              </button>
+            )}
+          </div>
         )}
 
         {isMerging && (
-          <p className="feedback-message feedback-message--info" role="status" aria-live="polite">
-            <span aria-hidden="true">… </span>
-            Merging client reply into the brief without inventing details…
+          <p
+            className="feedback-message feedback-message--info loading-banner"
+            role="status"
+            aria-live="polite"
+          >
+            <span className="spinner" aria-hidden="true" />
+            <span>
+              Updating brief… Retries automatically if busy (times out after 60s).
+            </span>
           </p>
         )}
 
@@ -70,11 +92,18 @@ export function ClientReplyForm({
         <div className="form-actions">
           <button
             type="submit"
-            className="primary-button"
+            className="primary-button button-with-spinner"
             disabled={isBusy}
             aria-busy={isMerging ? 'true' : 'false'}
           >
-            {isMerging ? 'Updating brief…' : 'Update brief'}
+            {isMerging ? (
+              <>
+                <span className="spinner spinner--light" aria-hidden="true" />
+                <span>Updating brief…</span>
+              </>
+            ) : (
+              'Update brief'
+            )}
           </button>
         </div>
       </form>
